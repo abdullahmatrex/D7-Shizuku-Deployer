@@ -22,8 +22,9 @@ public class MainActivity extends Activity {
 
     boolean useOnStart = false;
     boolean running = false;
+    boolean rishReady = false;
 
-    // 🔓 مسار الحقن — مكشوف، غيّره كما تريد:
+    // 🔓 مسار الحقن (مكشوف - يمكن تغييره)
     static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
 
     @Override
@@ -40,10 +41,68 @@ public class MainActivity extends Activity {
         tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"));
         tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"));
         btnStart.setOnClickListener(v -> handleStart());
+
+        prepareRish();
+    }
+
+    void prepareRish() {
+        try {
+            File dir = getCodeCacheDir();
+            File rish = new File(dir, "rish");
+            File dex = new File(dir, "rish_shizuku.dex");
+            if (!rish.exists()) copyAsset("rish", rish);
+            if (!dex.exists()) copyAsset("rish_shizuku.dex", dex);
+            rish.setReadable(true);
+            rish.setExecutable(true);
+            dex.setReadable(true);
+            dex.setWritable(false);
+            rishReady = true;
+            tvStatus.setText("✅ rish جاهز");
+        } catch (Exception e) {
+            tvStatus.setText("❌ rish: " + e.getMessage());
+        }
+    }
+
+    void copyAsset(String name, File dst) throws Exception {
+        InputStream in = getAssets().open(name);
+        OutputStream out = new FileOutputStream(dst);
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+        out.close();
+        in.close();
+    }
+
+    String execRish(String cmd) throws Exception {
+        File dex = new File(getCodeCacheDir(), "rish_shizuku.dex");
+        if (!dex.exists()) throw new Exception("dex not found");
+        dex.setReadable(true);
+        dex.setWritable(false);
+
+        ProcessBuilder pb = new ProcessBuilder(
+            "/system/bin/app_process",
+            "-Djava.class.path=" + dex.getAbsolutePath(),
+            "/system/bin",
+            "--nice-name=rish",
+            "rikka.shizuku.shell.ShizukuShellLoader",
+            "-c", cmd
+        );
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        StringBuilder sb = new StringBuilder();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = p.getInputStream().read(buf)) != -1) sb.append(new String(buf, 0, n));
+        p.waitFor();
+        return sb.toString();
     }
 
     void handleStart() {
         if (running) return;
+        if (!rishReady) {
+            Toast.makeText(this, "rish غير جاهز", Toast.LENGTH_SHORT).show();
+            return;
+        }
         running = true;
         btnStart.setEnabled(false);
         tvCountdown.setVisibility(View.VISIBLE);
@@ -60,38 +119,36 @@ public class MainActivity extends Activity {
 
     void doInject() {
         String folder = useOnStart ? "onactivity" : "activity";
-        try {
-            File dir = new File(TARGET_PATH);
-            if (!dir.exists()) dir.mkdirs();
-
-            String[] list = getAssets().list(folder);
-            if (list == null || list.length == 0) {
-                tvStatus.setText("❌ مجلد " + folder + " فارغ");
-                resetBtn();
-                return;
+        new Thread(() -> {
+            try {
+                String[] list = getAssets().list(folder);
+                if (list == null || list.length == 0) {
+                    runOnUiThread(() -> { tvStatus.setText("❌ " + folder + " فارغ"); resetBtn(); });
+                    return;
+                }
+                int ok = 0;
+                for (String name : list) {
+                    if (name.startsWith(".")) continue;
+                    File tmp = new File(getCacheDir(), name);
+                    copyAsset(folder + "/" + name, tmp);
+                    execRish("mkdir -p '" + TARGET_PATH + "'");
+                    execRish("cp -f '" + tmp.getAbsolutePath() + "' '" + TARGET_PATH + name + "'");
+                    execRish("chmod 644 '" + TARGET_PATH + name + "'");
+                    tmp.delete();
+                    ok++;
+                }
+                final int okF = ok;
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "تم حقن " + okF + " ملف", Toast.LENGTH_LONG).show();
+                    tvStatus.setText("✅ تم الحقن (" + folder + ") → " + TARGET_PATH);
+                    useOnStart = !useOnStart;
+                    btnStart.setText(useOnStart ? "ON START" : "START");
+                    resetBtn();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { tvStatus.setText("❌ " + e.getMessage()); resetBtn(); });
             }
-
-            int ok = 0;
-            for (String name : list) {
-                if (name.startsWith(".")) continue;
-                InputStream in = getAssets().open(folder + "/" + name);
-                OutputStream out = new FileOutputStream(new File(dir, name));
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-                out.close();
-                in.close();
-                ok++;
-            }
-
-            Toast.makeText(this, "تم حقن " + ok + " ملف", Toast.LENGTH_LONG).show();
-            tvStatus.setText("✅ تم الحقن (" + folder + ") → " + TARGET_PATH);
-            useOnStart = !useOnStart;
-            btnStart.setText(useOnStart ? "ON START" : "START");
-        } catch (Exception e) {
-            tvStatus.setText("❌ فشل: " + e.getMessage());
-        }
-        resetBtn();
+        }).start();
     }
 
     void resetBtn() {
