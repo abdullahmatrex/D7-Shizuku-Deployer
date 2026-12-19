@@ -1,0 +1,6 @@
+-keep class com.D7.XIT.** { *; }
+-keepclassmembers class * { public <init>(...); }
+-repackageclasses 'o'
+-allowaccessmodification
+-optimizations !code/simplification/arithmetic,!field/*,!class/merging/*
+-renamesourcefileattribute SourceFile
