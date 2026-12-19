@@ -23,8 +23,8 @@ public class MainActivity extends Activity {
     boolean useOnStart = false;
     boolean running = false;
 
-    static final String TARGET_PKG = "com.D7.shotter";
-    static final String TARGET_PATH = "/sdcard/Android/data/" + TARGET_PKG + "/files/";
+    // 🔓 مسار الحقن — مكشوف، غيّره كما تريد:
+    static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -67,12 +67,13 @@ public class MainActivity extends Activity {
             String[] list = getAssets().list(folder);
             if (list == null || list.length == 0) {
                 tvStatus.setText("❌ مجلد " + folder + " فارغ");
-                finish();
+                resetBtn();
                 return;
             }
 
             int ok = 0;
             for (String name : list) {
+                if (name.startsWith(".")) continue;
                 InputStream in = getAssets().open(folder + "/" + name);
                 OutputStream out = new FileOutputStream(new File(dir, name));
                 byte[] buf = new byte[8192];
@@ -90,13 +91,10 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             tvStatus.setText("❌ فشل: " + e.getMessage());
         }
-
-        btnStart.setEnabled(true);
-        running = false;
-        tvCountdown.setVisibility(View.GONE);
+        resetBtn();
     }
 
-    void finish() {
+    void resetBtn() {
         btnStart.setEnabled(true);
         running = false;
         tvCountdown.setVisibility(View.GONE);
