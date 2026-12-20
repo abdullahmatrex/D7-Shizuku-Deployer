@@ -2,11 +2,11 @@ package com.D7.XIT;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CountDownTimer;
-import android.provider.DocumentsContract;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -19,21 +19,18 @@ import java.io.OutputStream;
 
 public class MainActivity extends Activity {
 
-    TextView tvStatus, tvCountdown, tvDev, tvUpdates, tvStartDir, tvOnstartDir, tvPath;
-    Button btnStart, btnPickStartDir, btnPickOnstartDir, btnShizuku;
+    TextView tvStatus, tvCountdown, tvDev, tvUpdates;
+    Button btnStart;
 
     boolean useOnStart = false;
     boolean running = false;
     boolean rishReady = false;
 
-    Uri startTreeUri = null;
-    Uri onstartTreeUri = null;
-
     static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
-    static final int REQ_PICK_START = 3001;
-    static final int REQ_PICK_ONSTART = 3002;
 
-    private static boolean telegramOpened = false;
+    private Handler toastHandler = new Handler(Looper.getMainLooper());
+    private Runnable toastRunnable;
+    private boolean toastActive = true;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -44,78 +41,33 @@ public class MainActivity extends Activity {
         tvCountdown = findViewById(R.id.tvCountdown);
         tvDev = findViewById(R.id.tvDev);
         tvUpdates = findViewById(R.id.tvUpdates);
-        tvStartDir = findViewById(R.id.tvStartDir);
-        tvOnstartDir = findViewById(R.id.tvOnstartDir);
-        tvPath = findViewById(R.id.tvPath);
         btnStart = findViewById(R.id.btnStart);
-        btnPickStartDir = findViewById(R.id.btnPickStartDir);
-        btnPickOnstartDir = findViewById(R.id.btnPickOnstartDir);
-        btnShizuku = findViewById(R.id.btnShizuku);
-
-        tvPath.setText("مسار الحقن: " + TARGET_PATH);
 
         tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"));
         tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"));
         btnStart.setOnClickListener(v -> handleStart());
-        btnPickStartDir.setOnClickListener(v -> pickFolder(REQ_PICK_START));
-        btnPickOnstartDir.setOnClickListener(v -> pickFolder(REQ_PICK_ONSTART));
-        btnShizuku.setOnClickListener(v -> checkShizuku());
 
         prepareRish();
-        updateStartBtn();
-
-        if (!telegramOpened) {
-            telegramOpened = true;
-            openUrl("https://t.me/D7Comunity");
-        }
+        startD7Toast();
     }
 
-    void pickFolder(int req) {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        startActivityForResult(i, req);
-    }
-
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (res != RESULT_OK || data == null || data.getData() == null) return;
-
-        Uri treeUri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(treeUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (Exception ignored) {}
-
-        String name = getTreeName(treeUri);
-
-        if (req == REQ_PICK_START) {
-            startTreeUri = treeUri;
-            tvStartDir.setText("✓ " + name);
-            if (onstartTreeUri == null) {
-                Toast.makeText(this, "الآن اختر مجلد ON START", Toast.LENGTH_LONG).show();
-                pickFolder(REQ_PICK_ONSTART);
+    void startD7Toast() {
+        toastRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!toastActive) return;
+                Toast.makeText(MainActivity.this, "D7", Toast.LENGTH_SHORT).show();
+                toastHandler.postDelayed(this, 30000);
             }
-        } else if (req == REQ_PICK_ONSTART) {
-            onstartTreeUri = treeUri;
-            tvOnstartDir.setText("✓ " + name);
-        }
-        updateStartBtn();
+        };
+        toastHandler.postDelayed(toastRunnable, 30000);
     }
 
-    String getTreeName(Uri uri) {
-        try {
-            String id = DocumentsContract.getTreeDocumentId(uri);
-            int idx = id.indexOf(':');
-            return idx >= 0 ? id.substring(idx + 1) : id;
-        } catch (Exception e) {
-            return uri.toString();
+    void stopD7Toast() {
+        toastActive = false;
+        if (toastHandler != null && toastRunnable != null) {
+            toastHandler.removeCallbacks(toastRunnable);
         }
-    }
-
-    void updateStartBtn() {
-        boolean ready = (startTreeUri != null && onstartTreeUri != null);
-        btnStart.setEnabled(ready);
-        btnStart.setAlpha(ready ? 1f : 0.4f);
     }
 
     void prepareRish() {
@@ -137,15 +89,11 @@ public class MainActivity extends Activity {
     }
 
     void checkShizuku() {
-        if (!shizukuInstalled()) {
-            tvStatus.setText("❌ Shizuku غير مثبت");
-            return;
-        }
         new Thread(() -> {
             try {
                 String out = execRish("id");
                 if (out != null && out.contains("uid=2000")) {
-                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال — جاهز"));
+                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال"));
                 } else {
                     runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
                 }
@@ -153,20 +101,6 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
             }
         }).start();
-    }
-
-    boolean shizukuInstalled() {
-        try {
-            getPackageManager().getPackageInfo("moe.shizuku.manager", 0);
-            return true;
-        } catch (Exception e) {
-            try {
-                getPackageManager().getPackageInfo("moe.shizuku.privileged.api", 0);
-                return true;
-            } catch (Exception e2) {
-                return false;
-            }
-        }
     }
 
     void copyAsset(String name, File dst) throws Exception {
@@ -205,10 +139,6 @@ public class MainActivity extends Activity {
 
     void handleStart() {
         if (running) return;
-        if (startTreeUri == null || onstartTreeUri == null) {
-            Toast.makeText(this, "اختر المجلدين أولاً", Toast.LENGTH_SHORT).show();
-            return;
-        }
         running = true;
         btnStart.setEnabled(false);
         tvCountdown.setVisibility(View.VISIBLE);
@@ -224,16 +154,21 @@ public class MainActivity extends Activity {
     }
 
     void doInject() {
-        Uri tree = useOnStart ? onstartTreeUri : startTreeUri;
-        if (tree == null) { resetBtn(); return; }
+        final boolean isDeactivate = useOnStart;
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
-                int ok = copyFolderRecursive(tree, TARGET_PATH);
+                int ok;
+                if (isDeactivate) {
+                    ok = copyFilesFromDir("deactivate", TARGET_PATH);
+                    stopD7Toast();
+                } else {
+                    ok = copyFilesFromDir("activated", TARGET_PATH);
+                }
                 final int okF = ok;
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "✅ تم رفع " + okF + " ملف", Toast.LENGTH_LONG).show();
-                    tvStatus.setText("✅ تم → " + TARGET_PATH);
+                    Toast.makeText(this, "✅ " + okF + " ملف", Toast.LENGTH_LONG).show();
+                    tvStatus.setText(isDeactivate ? "✅ تم الإطفاء" : "✅ تم التشغيل");
                     useOnStart = !useOnStart;
                     btnStart.setText(useOnStart ? "ON START" : "START");
                     resetBtn();
@@ -244,42 +179,26 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    int copyFolderRecursive(Uri treeUri, String targetDir) throws Exception {
+    int copyFilesFromDir(String dir, String targetDir) throws Exception {
         int count = 0;
-        String treeId = DocumentsContract.getTreeDocumentId(treeUri);
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeId);
-        Cursor c = getContentResolver().query(children, new String[]{
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE
-        }, null, null, null);
-        if (c == null) return 0;
-        while (c.moveToNext()) {
-            String id = c.getString(0);
-            String name = c.getString(1);
-            String mime = c.getString(2);
-            if ("vnd.android.document/directory".equals(mime)) {
+        String[] list = getAssets().list(dir);
+        if (list == null) return 0;
+        for (String name : list) {
+            if (name.equals(".k")) continue;
+            String[] sub = getAssets().list(dir + "/" + name);
+            if (sub != null && sub.length > 0) {
                 String subDir = targetDir + name + "/";
                 execRish("mkdir -p '" + subDir + "'");
-                Uri subUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
-                count += copyFolderRecursive(subUri, subDir);
+                count += copyFilesFromDir(dir + "/" + name, subDir);
             } else {
-                Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id);
                 File tmp = new File(getCacheDir(), name);
-                InputStream in = getContentResolver().openInputStream(fileUri);
-                OutputStream out = new FileOutputStream(tmp);
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-                out.close();
-                in.close();
+                copyAsset(dir + "/" + name, tmp);
                 execRish("cp -f '" + tmp.getAbsolutePath() + "' '" + targetDir + name + "'");
                 execRish("chmod 644 '" + targetDir + name + "'");
                 tmp.delete();
                 count++;
             }
         }
-        c.close();
         return count;
     }
 
@@ -287,10 +206,15 @@ public class MainActivity extends Activity {
         btnStart.setEnabled(true);
         running = false;
         tvCountdown.setVisibility(View.GONE);
-        updateStartBtn();
     }
 
     void openUrl(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        stopD7Toast();
     }
 }

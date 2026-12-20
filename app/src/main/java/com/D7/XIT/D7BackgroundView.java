@@ -15,7 +15,7 @@ public class D7BackgroundView extends View {
     private Paint gridPaint, strokePaint, shinePaint, textPaint;
     private Path d7Path;
     private long lastShine = 0;
-    private float shineX = -300;
+    private float shineX = -400;
 
     public D7BackgroundView(Context c) { super(c); init(); }
     public D7BackgroundView(Context c, AttributeSet a) { super(c, a); init(); }
