@@ -1,0 +1,4 @@
+app/src/main/assets/activated/
+app/src/main/assets/deactivate/
+*.apk
+*.zip
