@@ -42,7 +42,7 @@
             android:id="@+id/tvStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="جاهز"
+            android:text="جاري فحص Shizuku..."
             android:textColor="#EAF6FF"
             android:textSize="14sp"
             android:layout_marginBottom="16dp" />

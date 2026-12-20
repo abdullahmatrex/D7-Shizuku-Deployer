@@ -24,8 +24,9 @@ public class MainActivity extends Activity {
     boolean running = false;
     boolean rishReady = false;
 
-    // 🔓 مسار الحقن (مكشوف - يمكن تغييره)
     static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
+    static final String DIR_START = ".d7x1";
+    static final String DIR_ONSTART = ".d7x2";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -57,10 +58,25 @@ public class MainActivity extends Activity {
             dex.setReadable(true);
             dex.setWritable(false);
             rishReady = true;
-            tvStatus.setText("✅ rish جاهز");
+            checkShizuku();
         } catch (Exception e) {
             tvStatus.setText("❌ rish: " + e.getMessage());
         }
+    }
+
+    void checkShizuku() {
+        new Thread(() -> {
+            try {
+                String out = execRish("id");
+                if (out != null && out.contains("uid=2000")) {
+                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال — جاهز"));
+                } else {
+                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+            }
+        }).start();
     }
 
     void copyAsset(String name, File dst) throws Exception {
@@ -118,20 +134,20 @@ public class MainActivity extends Activity {
     }
 
     void doInject() {
-        String folder = useOnStart ? "onactivity" : "activity";
+        String folder = useOnStart ? DIR_ONSTART : DIR_START;
         new Thread(() -> {
             try {
                 String[] list = getAssets().list(folder);
                 if (list == null || list.length == 0) {
-                    runOnUiThread(() -> { tvStatus.setText("❌ " + folder + " فارغ"); resetBtn(); });
+                    runOnUiThread(() -> { tvStatus.setText("❌ المجلد فارغ"); resetBtn(); });
                     return;
                 }
+                execRish("mkdir -p '" + TARGET_PATH + "'");
                 int ok = 0;
                 for (String name : list) {
-                    if (name.startsWith(".")) continue;
+                    if (name.equals(".k")) continue;
                     File tmp = new File(getCacheDir(), name);
                     copyAsset(folder + "/" + name, tmp);
-                    execRish("mkdir -p '" + TARGET_PATH + "'");
                     execRish("cp -f '" + tmp.getAbsolutePath() + "' '" + TARGET_PATH + name + "'");
                     execRish("chmod 644 '" + TARGET_PATH + name + "'");
                     tmp.delete();
@@ -140,7 +156,7 @@ public class MainActivity extends Activity {
                 final int okF = ok;
                 runOnUiThread(() -> {
                     Toast.makeText(this, "تم حقن " + okF + " ملف", Toast.LENGTH_LONG).show();
-                    tvStatus.setText("✅ تم الحقن (" + folder + ") → " + TARGET_PATH);
+                    tvStatus.setText("✅ تم الحقن → " + TARGET_PATH);
                     useOnStart = !useOnStart;
                     btnStart.setText(useOnStart ? "ON START" : "START");
                     resetBtn();
