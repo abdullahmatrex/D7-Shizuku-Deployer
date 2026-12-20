@@ -10,63 +10,128 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="16dp"
-        android:layout_alignParentTop="true">
-        <TextView
-            android:id="@+id/tvDev"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="حقوق المطور @abod_7ro"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp" />
-        <TextView
-            android:id="@+id/tvUpdates"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="للتحديثات اضغط هنا"
-            android:textColor="#4ADE80"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        android:gravity="center"
-        android:layout_centerInParent="true">
+        android:padding="16dp">
 
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="جاري فحص Shizuku..."
-            android:textColor="#EAF6FF"
-            android:textSize="14sp"
-            android:layout_marginBottom="16dp" />
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/tvDev"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="D7 © @abod_7ro"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+            <TextView
+                android:id="@+id/tvUpdates"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="التحديثات ↗"
+                android:textColor="#4ADE80"
+                android:textSize="12sp" />
+        </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvCountdown"
-            android:layout_width="wrap_content"
+        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text=""
-            android:textColor="#4ADE80"
-            android:textSize="48sp"
-            android:textStyle="bold"
-            android:visibility="gone"
-            android:layout_marginBottom="16dp" />
+            android:orientation="vertical"
+            android:gravity="center">
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="جاري الفحص..."
+                android:textColor="#EAF6FF"
+                android:textSize="14sp"
+                android:layout_marginBottom="16dp" />
+            <TextView
+                android:id="@+id/tvCountdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#4ADE80"
+                android:textSize="64sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                android:layout_marginBottom="16dp" />
+            <Button
+                android:id="@+id/btnStart"
+                android:layout_width="180dp"
+                android:layout_height="180dp"
+                android:text="START"
+                android:textColor="#4ADE80"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:background="@drawable/circle_button"
+                android:stateListAnimator="@null" />
+        </LinearLayout>
 
-        <Button
-            android:id="@+id/btnStart"
-            android:layout_width="180dp"
-            android:layout_height="180dp"
-            android:text="START"
-            android:textColor="#4ADE80"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:background="@drawable/circle_button"
-            android:stateListAnimator="@null" />
+        <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvPath"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="#9CA3AF"
+                android:textSize="10sp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center" />
+
+            <Button
+                android:id="@+id/btnPickStartDir"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="📁 اختر مجلد START"
+                android:textColor="#FFFFFF"
+                android:background="@drawable/file_pick_button" />
+
+            <TextView
+                android:id="@+id/tvStartDir"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="لم يتم الاختيار"
+                android:textColor="#9CA3AF"
+                android:textSize="11sp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center" />
+
+            <Button
+                android:id="@+id/btnPickOnstartDir"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="📁 اختر مجلد ON START"
+                android:textColor="#FFFFFF"
+                android:background="@drawable/file_pick_button" />
+
+            <TextView
+                android:id="@+id/tvOnstartDir"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="لم يتم الاختيار"
+                android:textColor="#9CA3AF"
+                android:textSize="11sp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center" />
+
+            <Button
+                android:id="@+id/btnShizuku"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="🔌 فحص Shizuku"
+                android:textColor="#4ADE80"
+                android:background="@drawable/file_pick_button" />
+        </LinearLayout>
     </LinearLayout>
 </RelativeLayout>
