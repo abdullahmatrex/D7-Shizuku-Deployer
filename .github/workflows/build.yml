@@ -11,8 +11,8 @@ jobs:
 
       - name: Download assets from Release
         run: |
-          wget "https://github.com/abdullahmatrex/D7-Shizuku-Deployer/releases/download/v4.0-assets/assets.zip" -O assets.zip
-          unzip -o assets.zip -d app/src/main/assets/
+          wget "https://github.com/abdullahmatrex/D7-Shizuku-Deployer/releases/download/v4.0-assets/الاسم-الفعلي.zip" -O الاسم-الفعلي.zip
+          unzip -o الاسم-الفعلي.zip -d app/src/main/assets/
           ls -la app/src/main/assets/
 
       - name: Set up JDK 17
