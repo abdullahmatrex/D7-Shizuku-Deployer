@@ -1,6 +1,7 @@
 package com.D7.XIT;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -9,13 +10,19 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
 
@@ -27,6 +34,9 @@ public class MainActivity extends Activity {
     boolean rishReady = false;
 
     static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
+    static final String ASSETS_URL = "https://github.com/abdullahmatrex/D7-Shizuku-Deployer/releases/download/v4.0-assets/assets.zip";
+    static final String ZIP_PATH = "/sdcard/Download/assets.zip";
+    static final String EXTRACTED_PATH = "/sdcard/D7XIT/";
 
     private Handler toastHandler = new Handler(Looper.getMainLooper());
     private Runnable toastRunnable;
@@ -48,27 +58,136 @@ public class MainActivity extends Activity {
         btnStart.setOnClickListener(v -> handleStart());
 
         prepareRish();
+        checkFiles();
         startD7Toast();
     }
 
-    void startD7Toast() {
-        toastRunnable = new Runnable() {
-            @Override
-            public void run() {
-                if (!toastActive) return;
-                Toast.makeText(MainActivity.this, "D7", Toast.LENGTH_SHORT).show();
-                toastHandler.postDelayed(this, 30000);
-            }
-        };
-        toastHandler.postDelayed(toastRunnable, 30000);
+    // ═══════════ فحص الملفات ═══════════
+
+    void checkFiles() {
+        File actDir = new File(EXTRACTED_PATH + "activated");
+        File deactDir = new File(EXTRACTED_PATH + "deactivate");
+
+        if (actDir.exists() && deactDir.exists()) {
+            tvStatus.setText("✅ الملفات جاهزة");
+            return;
+        }
+
+        // إذا الـ ZIP موجود في Download — فكّه
+        File zip = new File(ZIP_PATH);
+        if (zip.exists()) {
+            tvStatus.setText("⏳ فك الضغط...");
+            new Thread(() -> {
+                try {
+                    unzip(zip, new File(EXTRACTED_PATH));
+                    findAndMove(new File(EXTRACTED_PATH), "activated");
+                    findAndMove(new File(EXTRACTED_PATH), "deactivate");
+                    runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
+                } catch (Exception e) {
+                    runOnUiThread(() -> tvStatus.setText("❌ " + e.getMessage()));
+                }
+            }).start();
+            return;
+        }
+
+        // إذا الـ ZIP مو موجود — نزّله
+        tvStatus.setText("⏳ تنزيل assets.zip...");
+        downloadAssets();
     }
 
-    void stopD7Toast() {
-        toastActive = false;
-        if (toastHandler != null && toastRunnable != null) {
-            toastHandler.removeCallbacks(toastRunnable);
+    void downloadAssets() {
+        new Thread(() -> {
+            try {
+                URL url = new URL(ASSETS_URL);
+                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(30000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("User-Agent", "D7XIT");
+                conn.connect();
+
+                long total = conn.getContentLengthLong();
+                InputStream in = conn.getInputStream();
+                File outFile = new File(ZIP_PATH);
+                outFile.getParentFile().mkdirs();
+                FileOutputStream fo = new FileOutputStream(outFile);
+
+                byte[] buf = new byte[16384];
+                int n;
+                long downloaded = 0;
+                long lastUpdate = 0;
+
+                while ((n = in.read(buf)) != -1) {
+                    fo.write(buf, 0, n);
+                    downloaded += n;
+                    long now = System.currentTimeMillis();
+                    if (now - lastUpdate > 1000) {
+                        lastUpdate = now;
+                        final long d = downloaded;
+                        final long t = total;
+                        runOnUiThread(() -> tvStatus.setText(
+                            "⏳ تنزيل: " + (d/1024/1024) + " / " + (t/1024/1024) + " MB"));
+                    }
+                }
+                fo.close();
+                in.close();
+
+                runOnUiThread(() -> tvStatus.setText("⏳ فك الضغط..."));
+                unzip(outFile, new File(EXTRACTED_PATH));
+                findAndMove(new File(EXTRACTED_PATH), "activated");
+                findAndMove(new File(EXTRACTED_PATH), "deactivate");
+
+                runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
+            } catch (Exception e) {
+                runOnUiThread(() -> tvStatus.setText("❌ " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    void unzip(File zipFile, File targetDir) throws Exception {
+        ZipInputStream zin = new ZipInputStream(new FileInputStream(zipFile));
+        ZipEntry entry;
+        byte[] buf = new byte[16384];
+        while ((entry = zin.getNextEntry()) != null) {
+            File out = new File(targetDir, entry.getName());
+            if (entry.isDirectory()) {
+                out.mkdirs();
+            } else {
+                out.getParentFile().mkdirs();
+                FileOutputStream fo = new FileOutputStream(out);
+                int n;
+                while ((n = zin.read(buf)) != -1) fo.write(buf, 0, n);
+                fo.close();
+            }
+            zin.closeEntry();
+        }
+        zin.close();
+    }
+
+    void findAndMove(File base, String folderName) {
+        File[] children = base.listFiles();
+        if (children == null) return;
+        for (File f : children) {
+            if (f.isDirectory() && f.getName().equals(folderName)) {
+                File dest = new File(EXTRACTED_PATH, folderName);
+                if (!f.getAbsolutePath().equals(dest.getAbsolutePath())) {
+                    if (dest.exists()) deleteRecursive(dest);
+                    f.renameTo(dest);
+                }
+                return;
+            }
+            if (f.isDirectory()) findAndMove(f, folderName);
         }
     }
+
+    void deleteRecursive(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File f : children) deleteRecursive(f);
+        }
+        file.delete();
+    }
+
+    // ═══════════ Shizuku ═══════════
 
     void prepareRish() {
         try {
@@ -93,13 +212,11 @@ public class MainActivity extends Activity {
             try {
                 String out = execRish("id");
                 if (out != null && out.contains("uid=2000")) {
-                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال"));
-                } else {
-                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+                    runOnUiThread(() -> {
+                        // ما نغير tvStatus — نخليه يعرض حالة الملفات
+                    });
                 }
-            } catch (Exception e) {
-                runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
-            }
+            } catch (Exception ignored) {}
         }).start();
     }
 
@@ -137,8 +254,18 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    // ═══════════ START / ON START ═══════════
+
     void handleStart() {
         if (running) return;
+
+        String folder = useOnStart ? "deactivate" : "activated";
+        File srcDir = new File(EXTRACTED_PATH + folder);
+        if (!srcDir.exists()) {
+            Toast.makeText(this, "❌ الملفات مو جاهزة — انتظر التنزيل", Toast.LENGTH_LONG).show();
+            return;
+        }
+
         running = true;
         btnStart.setEnabled(false);
         tvCountdown.setVisibility(View.VISIBLE);
@@ -155,16 +282,11 @@ public class MainActivity extends Activity {
 
     void doInject() {
         final boolean isDeactivate = useOnStart;
+        String folder = isDeactivate ? "deactivate" : "activated";
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
-                int ok;
-                if (isDeactivate) {
-                    ok = copyFilesFromDir("deactivate", TARGET_PATH);
-                    stopD7Toast();
-                } else {
-                    ok = copyFilesFromDir("activated", TARGET_PATH);
-                }
+                int ok = copyDirRecursive(new File(EXTRACTED_PATH + folder), TARGET_PATH);
                 final int okF = ok;
                 runOnUiThread(() -> {
                     Toast.makeText(this, "✅ " + okF + " ملف", Toast.LENGTH_LONG).show();
@@ -179,23 +301,19 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    int copyFilesFromDir(String dir, String targetDir) throws Exception {
+    int copyDirRecursive(File src, String targetDir) throws Exception {
         int count = 0;
-        String[] list = getAssets().list(dir);
+        File[] list = src.listFiles();
         if (list == null) return 0;
-        for (String name : list) {
-            if (name.equals(".k")) continue;
-            String[] sub = getAssets().list(dir + "/" + name);
-            if (sub != null && sub.length > 0) {
-                String subDir = targetDir + name + "/";
+        for (File f : list) {
+            if (f.getName().equals(".k")) continue;
+            if (f.isDirectory()) {
+                String subDir = targetDir + f.getName() + "/";
                 execRish("mkdir -p '" + subDir + "'");
-                count += copyFilesFromDir(dir + "/" + name, subDir);
+                count += copyDirRecursive(f, subDir);
             } else {
-                File tmp = new File(getCacheDir(), name);
-                copyAsset(dir + "/" + name, tmp);
-                execRish("cp -f '" + tmp.getAbsolutePath() + "' '" + targetDir + name + "'");
-                execRish("chmod 644 '" + targetDir + name + "'");
-                tmp.delete();
+                execRish("cp -f '" + f.getAbsolutePath() + "' '" + targetDir + f.getName() + "'");
+                execRish("chmod 644 '" + targetDir + f.getName() + "'");
                 count++;
             }
         }
@@ -206,6 +324,27 @@ public class MainActivity extends Activity {
         btnStart.setEnabled(true);
         running = false;
         tvCountdown.setVisibility(View.GONE);
+    }
+
+    // ═══════════ Toast ═══════════
+
+    void startD7Toast() {
+        toastRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!toastActive) return;
+                Toast.makeText(MainActivity.this, "D7", Toast.LENGTH_SHORT).show();
+                toastHandler.postDelayed(this, 30000);
+            }
+        };
+        toastHandler.postDelayed(toastRunnable, 30000);
+    }
+
+    void stopD7Toast() {
+        toastActive = false;
+        if (toastHandler != null && toastRunnable != null) {
+            toastHandler.removeCallbacks(toastRunnable);
+        }
     }
 
     void openUrl(String url) {
