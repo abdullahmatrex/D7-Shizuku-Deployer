@@ -1,0 +1,1 @@
+7251768992ef7005da17a65c67eb12246b3b0bceb3664ec16c8a7eea4cdf9cd3  app/src/main/res/mipmap-hdpi/ic_launcher.png

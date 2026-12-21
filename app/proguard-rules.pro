@@ -4,3 +4,10 @@
 -allowaccessmodification
 -optimizations !code/simplification/arithmetic,!field/*,!class/merging/*
 -renamesourcefileattribute SourceFile
+-adaptresourcefilecontents **.xml
+-adaptresourcefilenames **.png,**.xml,**.json
+-obfuscationdictionary /dev/null
+-classobfuscationdictionary /dev/null
+-packageobfuscationdictionary /dev/null
+-dontwarn android.support.**
+-assumenosideeffects class android.util.Log { public static *** d(...); public static *** v(...); public static *** i(...); }

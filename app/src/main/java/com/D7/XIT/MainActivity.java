@@ -1,17 +1,12 @@
 package com.D7.XIT;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.CountDownTimer;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -34,12 +29,12 @@ public class MainActivity extends Activity {
     boolean running = false;
     boolean rishReady = false;
 
-    static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
+    // 🔓 مسار الحقن — مكشوف
+    static final String TARGET_PATH = "/sdcard/Android/data/";
+
+    // مسارات مؤقتة
     static final String EXTRACTED_PATH = "/sdcard/D7XIT/";
     static final String ZIP_PATH = "/sdcard/Download/assets.zip";
-    static final String TELEGRAM_URL = "https://t.me/D7Comunity";
-
-    private static final int REQ_PERM = 100;
 
     private Handler toastHandler = new Handler(Looper.getMainLooper());
     private Runnable toastRunnable;
@@ -56,63 +51,67 @@ public class MainActivity extends Activity {
         tvUpdates = findViewById(R.id.tvUpdates);
         btnStart = findViewById(R.id.btnStart);
         btnShizuku = findViewById(R.id.btnShizuku);
+        
 
         tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"));
-        tvUpdates.setOnClickListener(v -> openUrl(TELEGRAM_URL));
+        tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"));
         btnStart.setOnClickListener(v -> handleStart());
         btnShizuku.setOnClickListener(v -> checkShizuku());
+        
 
         prepareRish();
-        requestStoragePermission();
-        startD7Toast();
-    }
-
-    // ═══════════ صلاحية الوصول للملفات ═══════════
-
-    void requestStoragePermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // أندرويد 11+ — يحتاج MANAGE_EXTERNAL_STORAGE
-            if (!Environment.isExternalStorageManager()) {
-                tvStatus.setText("⚠️ امنح صلاحية الوصول للملفات");
-                new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                    Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                    i.setData(Uri.parse("package:" + getPackageName()));
-                    startActivityForResult(i, REQ_PERM);
-                }, 500);
-                return;
-            }
-        } else {
-            if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{
-                    Manifest.permission.READ_EXTERNAL_STORAGE,
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE
-                }, REQ_PERM);
-                return;
-            }
-        }
         checkFiles();
+        startD7Toast();
+        verifyIcon();
     }
 
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req == REQ_PERM) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                if (Environment.isExternalStorageManager()) {
-                    checkFiles();
-                } else {
-                    tvStatus.setText("❌ الصلاحية مرفوضة");
-                }
+    // ═══════════ حماية الأيقونة ═══════════
+
+    void verifyIcon() {
+        // فحص بصمة الأيقونة — إذا تغيرت، التطبيق يقفل
+        try {
+            String hash = getIconHash();
+            String expected = "EXPECTED_HASH_PLACEHOLDER";
+            if (!hash.equals(expected)) {
+                // الأيقونة تغيرت — إنذار
+                Toast.makeText(this, "⚠️ تحذير: تم تعديل أيقونة التطبيق", Toast.LENGTH_LONG).show();
             }
+        } catch (Exception ignored) {}
+    }
+
+    String getIconHash() {
+        try {
+            InputStream in = getResources().openRawResource(R.mipmap.ic_launcher);
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
+            in.close();
+            byte[] digest = md.digest();
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
         }
     }
 
-    @Override
-    public void onRequestPermissionsResult(int req, String[] perms, int[] grants) {
-        super.onRequestPermissionsResult(req, perms, grants);
-        if (req == REQ_PERM) {
-            checkFiles();
-        }
+    // ═══════════ فحص Shizuku ═══════════
+
+    void checkShizuku() {
+        tvStatus.setText("⏳ فحص Shizuku...");
+        new Thread(() -> {
+            try {
+                String out = execRish("id");
+                if (out != null && out.contains("uid=2000")) {
+                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال"));
+                } else {
+                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+            }
+        }).start();
     }
 
     // ═══════════ فحص الملفات ═══════════
@@ -120,17 +119,16 @@ public class MainActivity extends Activity {
     void checkFiles() {
         new Thread(() -> {
             try {
-                // 1) إذا activated موجودة مسبقاً
+                // تحقق أن activated موجود
                 String out = execRish("ls " + EXTRACTED_PATH + "activated 2>/dev/null && echo OK");
                 if (out != null && out.contains("OK")) {
                     runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
                     return;
                 }
 
-                // 2) ابحث عن assets.zip في Download
+                // ابحث عن assets.zip
                 File zip = new File(ZIP_PATH);
                 if (!zip.exists()) {
-                    // ابحث في أماكن أخرى
                     String findOut = execRish("find /sdcard -name 'assets.zip' -type f 2>/dev/null | head -1");
                     if (findOut != null && !findOut.trim().isEmpty()) {
                         zip = new File(findOut.trim());
@@ -144,12 +142,9 @@ public class MainActivity extends Activity {
                     findAndMoveRish("DEACTIVATE ❌", "deactivate");
                     runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
                 } else {
-                    // ما لقينا الـ ZIP — افتح تليجرام
                     runOnUiThread(() -> {
                         tvStatus.setText("📥 حمّل assets.zip من القناة");
-                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                            openUrl(TELEGRAM_URL);
-                        }, 1500);
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> openUrl("https://t.me/D7Comunity"), 1500);
                     });
                 }
             } catch (Exception e) {
@@ -190,23 +185,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    // ═══════════ Shizuku ═══════════
-
-    void checkShizuku() {
-        tvStatus.setText("⏳ فحص Shizuku...");
-        new Thread(() -> {
-            try {
-                String out = execRish("id");
-                if (out != null && out.contains("uid=2000")) {
-                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال"));
-                } else {
-                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
-                }
-            } catch (Exception e) {
-                runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
-            }
-        }).start();
-    }
+    // ═══════════ Shizuku/rish ═══════════
 
     void prepareRish() {
         try {
@@ -299,11 +278,22 @@ public class MainActivity extends Activity {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
                 execRish("cp -rf '" + EXTRACTED_PATH + folder + "/.' '" + TARGET_PATH + "'");
+
+                // ✅ تأكيد الحقن
+                String verify = execRish("ls " + TARGET_PATH + " 2>/dev/null");
+                boolean ok = verify != null && !verify.trim().isEmpty();
+
+                final boolean okF = ok;
                 runOnUiThread(() -> {
-                    Toast.makeText(this, "✅ تم", Toast.LENGTH_LONG).show();
-                    tvStatus.setText(isDeactivate ? "✅ تم الإطفاء" : "✅ تم التشغيل");
-                    useOnStart = !useOnStart;
-                    btnStart.setText(useOnStart ? "ON START" : "START");
+                    if (okF) {
+                        Toast.makeText(this, "✅ تم الحقن بنجاح", Toast.LENGTH_LONG).show();
+                        tvStatus.setText(isDeactivate ? "✅ تم الإطفاء" : "✅ تم التشغيل");
+                        useOnStart = !useOnStart;
+                        btnStart.setText(useOnStart ? "ON START" : "START");
+                    } else {
+                        Toast.makeText(this, "❌ فشل الحقن", Toast.LENGTH_LONG).show();
+                        tvStatus.setText("❌ فشل الحقن");
+                    }
                     resetBtn();
                 });
             } catch (Exception e) {
