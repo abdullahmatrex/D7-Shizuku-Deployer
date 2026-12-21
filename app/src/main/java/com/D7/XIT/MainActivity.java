@@ -13,9 +13,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
 
@@ -25,6 +30,7 @@ public class MainActivity extends Activity {
     boolean useOnStart = false;
     boolean running = false;
     boolean rishReady = false;
+    boolean downloading = false;
 
     static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
     static final String EXTRACTED_PATH = "/sdcard/D7XIT/";
@@ -57,17 +63,15 @@ public class MainActivity extends Activity {
         startD7Toast();
     }
 
-    // ═══════════ فحص Shizuku ═══════════
-
     void checkShizuku() {
         tvStatus.setText("⏳ فحص Shizuku...");
         new Thread(() -> {
             try {
                 String out = execRish("id");
                 if (out != null && out.contains("uid=2000")) {
-                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال — جاهز"));
+                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال"));
                 } else {
-                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager وشغّل الخدمة"));
+                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
                 }
             } catch (Exception e) {
                 runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
@@ -75,7 +79,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // ═══════════ فحص الملفات عبر rish ═══════════
+    // ═══════════ فحص الملفات ═══════════
 
     void checkFiles() {
         new Thread(() -> {
@@ -85,29 +89,94 @@ public class MainActivity extends Activity {
                     runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
                     return;
                 }
-
-                String zipOut = execRish("ls " + ZIP_PATH + " 2>/dev/null && echo OK");
-                if (zipOut != null && zipOut.contains("OK")) {
-                    runOnUiThread(() -> tvStatus.setText("⏳ فك الضغط..."));
-                    execRish("mkdir -p " + EXTRACTED_PATH);
-                    execRish("unzip -o " + ZIP_PATH + " -d " + EXTRACTED_PATH);
-                    findAndMoveRish("ACTIVATED ✅", "activated");
-                    findAndMoveRish("DEACTIVATE ❌", "deactivate");
-                    runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
-                    return;
-                }
-
-                runOnUiThread(() -> tvStatus.setText("⏳ تنزيل assets.zip..."));
-                execRish("wget -O " + ZIP_PATH + " " + ASSETS_URL);
-                execRish("unzip -o " + ZIP_PATH + " -d " + EXTRACTED_PATH);
-                findAndMoveRish("ACTIVATED ✅", "activated");
-                findAndMoveRish("DEACTIVATE ❌", "deactivate");
-
-                runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
+                runOnUiThread(() -> tvStatus.setText("⏳ جاري تنزيل الملفات..."));
+                downloadAndExtract();
             } catch (Exception e) {
                 runOnUiThread(() -> tvStatus.setText("❌ " + e.getMessage()));
             }
         }).start();
+    }
+
+    // ═══════════ تحميل حقيقي ═══════════
+
+    void downloadAndExtract() {
+        if (downloading) return;
+        downloading = true;
+
+        new Thread(() -> {
+            try {
+                File outFile = new File(getCacheDir(), "assets.zip");
+                if (!outFile.exists()) {
+                    URL url = new URL(ASSETS_URL);
+                    HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(120000);
+                    conn.connect();
+
+                    long total = conn.getContentLengthLong();
+                    InputStream in = conn.getInputStream();
+                    FileOutputStream fo = new FileOutputStream(outFile);
+                    byte[] buf = new byte[16384];
+                    int n;
+                    long downloaded = 0;
+                    long lastUpdate = 0;
+
+                    while ((n = in.read(buf)) != -1) {
+                        fo.write(buf, 0, n);
+                        downloaded += n;
+                        long now = System.currentTimeMillis();
+                        if (now - lastUpdate > 1000) {
+                            lastUpdate = now;
+                            final long d = downloaded;
+                            final long t = total;
+                            runOnUiThread(() -> tvStatus.setText(
+                                "⏳ تنزيل: " + (d/1024/1024) + " / " + (t/1024/1024) + " MB"));
+                        }
+                    }
+                    fo.close();
+                    in.close();
+                }
+
+                runOnUiThread(() -> tvStatus.setText("⏳ فك الضغط..."));
+
+                // فك الـ zip عبر Java (مو rish)
+                unzipJava(outFile, new File(EXTRACTED_PATH));
+
+                // انقل الملفات عبر rish
+                findAndMoveRish("ACTIVATED ✅", "activated");
+                findAndMoveRish("DEACTIVATE ❌", "deactivate");
+
+                runOnUiThread(() -> {
+                    tvStatus.setText("✅ الملفات جاهزة");
+                    downloading = false;
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    tvStatus.setText("❌ " + e.getMessage());
+                    downloading = false;
+                });
+            }
+        }).start();
+    }
+
+    void unzipJava(File zipFile, File targetDir) throws Exception {
+        ZipInputStream zin = new ZipInputStream(new FileInputStream(zipFile));
+        ZipEntry entry;
+        byte[] buf = new byte[16384];
+        while ((entry = zin.getNextEntry()) != null) {
+            File out = new File(targetDir, entry.getName());
+            if (entry.isDirectory()) {
+                out.mkdirs();
+            } else {
+                out.getParentFile().mkdirs();
+                FileOutputStream fo = new FileOutputStream(out);
+                int n;
+                while ((n = zin.read(buf)) != -1) fo.write(buf, 0, n);
+                fo.close();
+            }
+            zin.closeEntry();
+        }
+        zin.close();
     }
 
     void findAndMoveRish(String origName, String newName) {
@@ -122,7 +191,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    // ═══════════ Shizuku/rish ═══════════
+    // ═══════════ Shizuku ═══════════
 
     void prepareRish() {
         try {
@@ -216,7 +285,6 @@ public class MainActivity extends Activity {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
                 execRish("cp -rf '" + EXTRACTED_PATH + folder + "/.' '" + TARGET_PATH + "'");
-                final int okF = 1;
                 runOnUiThread(() -> {
                     Toast.makeText(this, "✅ تم", Toast.LENGTH_LONG).show();
                     tvStatus.setText(isDeactivate ? "✅ تم الإطفاء" : "✅ تم التشغيل");
