@@ -30,7 +30,6 @@ public class MainActivity extends Activity {
 
     boolean useOnStart = false;
     boolean running = false;
-    boolean rishReady = false;
 
     static final String TARGET_PATH = "/sdcard/Android/data/";
     static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
@@ -69,7 +68,7 @@ public class MainActivity extends Activity {
     void askPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
-                tvStatus.setText("⚠️ امنح صلاحية الوصول للملفات");
+                setStatus("🔐 امنح صلاحية الوصول للملفات");
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
                     i.setData(Uri.parse("package:" + getPackageName()));
@@ -89,82 +88,72 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ═══════════ تحديث الحالة (بدون تداخل) ═══════════
+
+    void setStatus(String text) {
+        runOnUiThread(() -> tvStatus.setText(text));
+    }
+
     // ═══════════ فحص الملفات ═══════════
 
     void checkFiles() {
         new Thread(() -> {
             try {
-                // 1) إذا activated موجودة في المخفي — جاهز
                 File actDir = new File(HIDDEN_DIR + "activated");
-                if (actDir.exists()) {
-                    runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
+                File deactDir = new File(HIDDEN_DIR + "deactivate");
+
+                if (actDir.exists() && deactDir.exists()) {
+                    setStatus("✅ الملفات جاهزة");
                     return;
                 }
 
-                // 2) ابحث عن assets.zip
-                runOnUiThread(() -> tvStatus.setText("🔍 جاري البحث عن assets.zip..."));
+                setStatus("🔍 البحث عن assets.zip...");
                 File zip = findAssetsZip();
                 if (zip == null) {
-                    runOnUiThread(() -> {
-                        tvStatus.setText("📥 حمّل assets.zip من القناة");
-                        new Handler(Looper.getMainLooper()).postDelayed(() -> openUrl(DOWNLOAD_URL), 1500);
-                    });
+                    setStatus("📥 حمّل assets.zip من القناة");
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> openUrl(DOWNLOAD_URL), 1500);
                     return;
                 }
 
-                // 3) انقل الـ ZIP إلى المجلد المخفي
-                runOnUiThread(() -> tvStatus.setText("📦 نقل إلى المجلد المخفي..."));
+                setStatus("📦 نقل إلى المجلد المخفي...");
                 File hiddenDir = new File(HIDDEN_DIR);
                 hiddenDir.mkdirs();
                 File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
                 if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
-                    // انقل (مو نسخ)
                     boolean moved = zip.renameTo(hiddenZip);
                     if (!moved) {
-                        // إذا renameTo فشل — انسخ واحذف
                         copyFile(zip, hiddenZip);
                         zip.delete();
                     }
                 }
 
-                // 4) فك الـ ZIP داخل المجلد المخفي
-                runOnUiThread(() -> tvStatus.setText("⏳ فك الضغط..."));
+                setStatus("⏳ فك الضغط...");
                 unzipJava(hiddenZip, hiddenDir);
-
-                // 5) ابحث عن ACTIVATED ✅ و DEACTIVATE ❌
                 findAndMoveJava(FOLDER_ACTIVATED, "activated");
                 findAndMoveJava(FOLDER_DEACTIVATE, "deactivate");
-
-                // 6) احذف الـ ZIP بعد الفك (اختياري — لتوفير المساحة)
                 hiddenZip.delete();
 
-                // 7) تأكيد
-                if (actDir.exists()) {
-                    runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
+                if (actDir.exists() && deactDir.exists()) {
+                    setStatus("✅ الملفات جاهزة");
                 } else {
-                    runOnUiThread(() -> tvStatus.setText("❌ فشل الفك"));
+                    setStatus("❌ فشل الفك");
                 }
             } catch (Exception e) {
-                runOnUiThread(() -> tvStatus.setText("❌ " + e.getMessage()));
+                setStatus("❌ " + e.getMessage());
             }
         }).start();
     }
 
-    // ═══════════ بحث عن assets.zip ═══════════
-
     File findAssetsZip() {
-        // 1) مسارات سريعة
         String[] quickPaths = {
             "/sdcard/Download/assets.zip",
             "/sdcard/Download/Telegram/assets.zip",
-            "/sdcard/Download/Telegram/هذا ملف الحقن.zip",
-            "/sdcard/Downloads/assets.zip"
+            "/sdcard/Download/Telegram/هذا ملف الحقن.zip"
         };
         for (String p : quickPaths) {
             File f = new File(p);
             if (f.exists() && f.isFile()) return f;
         }
-        // 2) بحث شامل
         return searchFile(new File("/sdcard"), "assets.zip", 5);
     }
 
@@ -255,17 +244,17 @@ public class MainActivity extends Activity {
     // ═══════════ Shizuku ═══════════
 
     void checkShizuku() {
-        tvStatus.setText("⏳ فحص Shizuku...");
+        setStatus("⏳ فحص Shizuku...");
         new Thread(() -> {
             try {
                 String out = execRish("id");
                 if (out != null && out.contains("uid=2000")) {
-                    runOnUiThread(() -> tvStatus.setText("✅ Shizuku شغال"));
+                    setStatus("✅ Shizuku شغال");
                 } else {
-                    runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+                    setStatus("⚠️ افتح Shizuku Manager");
                 }
             } catch (Exception e) {
-                runOnUiThread(() -> tvStatus.setText("⚠️ افتح Shizuku Manager"));
+                setStatus("⚠️ افتح Shizuku Manager");
             }
         }).start();
     }
@@ -281,9 +270,8 @@ public class MainActivity extends Activity {
             rish.setExecutable(true);
             dex.setReadable(true);
             dex.setWritable(false);
-            rishReady = true;
         } catch (Exception e) {
-            tvStatus.setText("❌ rish: " + e.getMessage());
+            setStatus("❌ rish: " + e.getMessage());
         }
     }
 
@@ -325,58 +313,106 @@ public class MainActivity extends Activity {
 
     void handleStart() {
         if (running) return;
+
         String folder = useOnStart ? "deactivate" : "activated";
         File srcDir = new File(HIDDEN_DIR + folder);
         if (!srcDir.exists()) {
-            Toast.makeText(this, "❌ الملفات مو جاهزة", Toast.LENGTH_LONG).show();
+            setStatus("❌ الملفات مو جاهزة");
             return;
         }
+
+        // احسب عدد الملفات الي راح تنتقل
+        int count = countFiles(srcDir);
+        final int totalFiles = count;
+
         running = true;
         btnStart.setEnabled(false);
+        btnStart.setAlpha(0.4f);
         tvCountdown.setVisibility(View.VISIBLE);
-        tvStatus.setText("جاري الحقن...");
+        setStatus("⏳ جاري التحضير...");
 
         new CountDownTimer(30000, 1000) {
-            @Override public void onTick(long ms) { tvCountdown.setText(String.valueOf(ms / 1000)); }
+            @Override public void onTick(long ms) {
+                tvCountdown.setText(String.valueOf(ms / 1000));
+                if (ms < 30000 && ms > 29000) setStatus("⏳ جاري التحضير...");
+                else if (ms < 20000 && ms > 19000) setStatus("⏳ التحقق من الملفات...");
+                else if (ms < 10000 && ms > 9000) setStatus("⏳ الحقن على وشك...");
+            }
             @Override public void onFinish() {
                 tvCountdown.setText("0");
-                doInject();
+                doInject(totalFiles);
             }
         }.start();
     }
 
-    void doInject() {
+    int countFiles(File dir) {
+        int count = 0;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isDirectory()) count += countFiles(f);
+                else count++;
+            }
+        }
+        return count;
+    }
+
+    void doInject(int expectedFiles) {
         final boolean isDeactivate = useOnStart;
         String folder = isDeactivate ? "deactivate" : "activated";
+
+        setStatus("⏳ جاري الحقن...");
+
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
+
+                // نسخ الملفات
                 execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
 
-                String verify = execRish("ls '" + TARGET_PATH + "' 2>/dev/null");
-                boolean ok = verify != null && !verify.trim().isEmpty();
+                // ✅ فحص حقيقي — كم ملف انتقل؟
+                String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
+                int actualFiles = 0;
+                if (lsOut != null && !lsOut.trim().isEmpty()) {
+                    actualFiles = lsOut.trim().split("\n").length;
+                }
 
-                final boolean okF = ok;
+                // فحص عدد الملفات الكلي في المصدر (للتحقق)
+                int sourceCount = countFiles(new File(HIDDEN_DIR + folder));
+
+                final int finalActual = actualFiles;
+                final int finalSource = sourceCount;
+
                 runOnUiThread(() -> {
-                    if (okF) {
-                        Toast.makeText(this, "✅ تم الحقن", Toast.LENGTH_LONG).show();
-                        tvStatus.setText(isDeactivate ? "✅ تم الإطفاء" : "✅ تم التشغيل");
+                    if (finalActual >= finalSource && finalSource > 0) {
+                        // ✅ حقن ناجح
+                        Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
+                        setStatus("✅ تم الحقن (" + finalActual + " ملف)");
                         useOnStart = !useOnStart;
                         btnStart.setText(useOnStart ? "ON START" : "START");
+                    } else if (finalActual > 0) {
+                        // ⚠️ حقن جزئي
+                        Toast.makeText(this, "⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")", Toast.LENGTH_LONG).show();
+                        setStatus("⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")");
                     } else {
+                        // ❌ فشل
                         Toast.makeText(this, "❌ فشل الحقن", Toast.LENGTH_LONG).show();
-                        tvStatus.setText("❌ فشل الحقن");
+                        setStatus("❌ فشل الحقن");
                     }
                     resetBtn();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> { tvStatus.setText("❌ " + e.getMessage()); resetBtn(); });
+                runOnUiThread(() -> {
+                    setStatus("❌ " + e.getMessage());
+                    resetBtn();
+                });
             }
         }).start();
     }
 
     void resetBtn() {
         btnStart.setEnabled(true);
+        btnStart.setAlpha(1f);
         running = false;
         tvCountdown.setVisibility(View.GONE);
     }
