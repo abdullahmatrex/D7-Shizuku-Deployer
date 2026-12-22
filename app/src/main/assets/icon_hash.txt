@@ -1,1 +1,1 @@
-0ef020fbb2a80a744252f85335108b4e32161a401953da8daf3a75f4bf61eee1  app/src/main/res/mipmap-hdpi/ic_launcher.png
+04d610fe280569a98e4329bc35c7b08c6f96699513696f746df677d2533da54f  app/src/main/res/mipmap-hdpi/ic_launcher.png
