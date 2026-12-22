@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
     boolean useOnStart = false;
     boolean running = false;
     static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
-    static final String DOWNLOAD_URL = "https:
+    static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174"; //
     static final String FOLDER_ACTIVATED = "ACTIVATED ✅";
     static final String FOLDER_DEACTIVATE = "DEACTIVATE ❌";
 
@@ -57,8 +57,8 @@ public class MainActivity extends Activity {
         btnStart = findViewById(R.id.btnStart);
         btnShizuku = findViewById(R.id.btnShizuku);
 
-        tvDev.setOnClickListener(v -> openUrl("https:
-        tvUpdates.setOnClickListener(v -> openUrl("https:
+        tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"); //
+        tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"); //
         btnStart.setOnClickListener(v -> handleStart());
         btnShizuku.setOnClickListener(v -> checkShizuku());
 
