@@ -67,16 +67,36 @@ public class MainActivity extends Activity {
 
     void verifySilent() {
         try {
+            // 1) تحقق من وجود ملف الهاش — إذا ما موجود، تجاهل
             InputStream in = getAssets().open("icon_hash.txt");
             byte[] buf = new byte[1024];
             int n = in.read(buf);
             in.close();
             String expected = new String(buf, 0, n).trim().split(" ")[0];
+            if (expected.isEmpty()) return;
+
+            // 2) احسب الهاش الحالي للأيقونة
             String actual = getIconHash();
-            if (!actual.equals(expected)) { killSelf(); return; }
-            if (!getPackageName().equals("com.D7.XIT")) killSelf();
-        } catch (Exception e) { killSelf(); }
+            if (actual.isEmpty()) return; // فشل قراءة الأيقونة — تجاهل
+
+            // 3) قارن — إذا مختلف، خراب صامت
+            if (!actual.equals(expected)) {
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(0);
+                finish();
+            }
+
+            // 4) تحقق من اسم الحزمة — إذا مختلف، خراب صامت
+            if (!getPackageName().startsWith("com.D7.")) {
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(0);
+                finish();
+            }
+        } catch (Exception e) {
+            // أي استثناء — تجاهل (لا تقتل التطبيق)
+        }
     }
+
 
     void killSelf() {
         android.os.Process.killProcess(android.os.Process.myPid());
