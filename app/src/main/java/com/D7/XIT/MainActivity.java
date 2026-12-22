@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     boolean useOnStart = false;
     boolean running = false;
 
-    static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
+    static final String TARGET_PATH = "/sdcard/Android/data/";
     static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
     static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174";
     static final String FOLDER_ACTIVATED = "ACTIVATED ✅";
@@ -103,7 +103,6 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                // 1) ابحث عن assets.zip
                 setStatus("🔍 البحث عن assets.zip...");
                 File zip = findAssetsZip();
                 if (zip == null) {
@@ -112,25 +111,20 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                // 2) انقل assets.zip إلى HIDDEN_DIR إذا مو موجود
                 File hiddenDir = new File(HIDDEN_DIR);
                 hiddenDir.mkdirs();
                 File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
+
+                // ✅ نسخ (مو قص) — الملف الأصلي يبقى
                 if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
-                    setStatus("📦 نقل assets.zip...");
-                    boolean moved = zip.renameTo(hiddenZip);
-                    if (!moved) {
-                        copyFile(zip, hiddenZip);
-                        zip.delete();
-                    }
+                    setStatus("📦 نسخ assets.zip...");
+                    copyFile(zip, hiddenZip);
                 }
 
-                // 3) فك الـ ZIP
                 setStatus("⏳ فك الضغط...");
                 unzipJava(hiddenZip, hiddenDir);
 
-                // 4) ابحث عن ACTIVATED ✅ / DEACTIVATE ❌ (في أي عمق — داخل FF MAX HOLOGRAM...)
-                setStatus("🔍 البحث عن المجلدات...");
+                // ابحث عن المجلدات داخل FF MAX HOLOGRAM... (أي عمق)
                 File foundAct = findDirRecursive(hiddenDir, FOLDER_ACTIVATED);
                 if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "ACTIVATED");
                 if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "activated");
@@ -143,20 +137,20 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                // 5) انقلهم إلى HIDDEN_DIR/activated و deactivate
-                setStatus("📦 نقل المجلدات...");
+                // ✅ نسخ المجلدات (مو قص) — الأصل يبقى
+                setStatus("📦 نسخ المجلدات...");
                 if (actDir.exists()) deleteRecursive(actDir);
                 if (deactDir.exists()) deleteRecursive(deactDir);
-                foundAct.renameTo(actDir);
-                foundDeact.renameTo(deactDir);
+                copyDirRecursive(foundAct, actDir);
+                copyDirRecursive(foundDeact, deactDir);
 
-                // 6) احذف assets.zip
+                // احذف assets.zip بعد الفك (اختياري)
                 hiddenZip.delete();
 
                 if (actDir.exists() && deactDir.exists()) {
                     setStatus("✅ الملفات جاهزة");
                 } else {
-                    setStatus("❌ فشل النقل");
+                    setStatus("❌ فشل النسخ");
                 }
             } catch (Exception e) {
                 setStatus("❌ " + e.getMessage());
@@ -204,6 +198,20 @@ public class MainActivity extends Activity {
         while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
         out.close();
         in.close();
+    }
+
+    void copyDirRecursive(File srcDir, File dstDir) throws Exception {
+        if (!dstDir.exists()) dstDir.mkdirs();
+        File[] files = srcDir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            File dest = new File(dstDir, f.getName());
+            if (f.isDirectory()) {
+                copyDirRecursive(f, dest);
+            } else {
+                copyFile(f, dest);
+            }
+        }
     }
 
     File findDirRecursive(File dir, String name) {
@@ -359,20 +367,29 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
+
+                // ✅ نسخ (cp) — الملفات الأصلية تبقى في 1dfi2j
                 execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
 
-                // فحص حقيقي
+                // ✅ فحص حقيقي — كم ملف انتقل؟
                 String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
                 int actualFiles = 0;
                 if (lsOut != null && !lsOut.trim().isEmpty()) {
                     actualFiles = lsOut.trim().split("\n").length;
                 }
+
                 int sourceCount = countFiles(new File(HIDDEN_DIR + folder));
+
+                // ✅ تحقق من وجود 1dfi2j ومجلداته
+                boolean hiddenOk = new File(HIDDEN_DIR + "activated").exists()
+                        && new File(HIDDEN_DIR + "deactivate").exists();
+
                 final int finalActual = actualFiles;
                 final int finalSource = sourceCount;
+                final boolean finalHidden = hiddenOk;
 
                 runOnUiThread(() -> {
-                    if (finalActual >= finalSource && finalSource > 0) {
+                    if (finalActual >= finalSource && finalSource > 0 && finalHidden) {
                         Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
                         setStatus("✅ تم الحقن (" + finalActual + " ملف)");
                         useOnStart = !useOnStart;
