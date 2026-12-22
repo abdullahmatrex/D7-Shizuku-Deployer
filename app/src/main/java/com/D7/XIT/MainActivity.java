@@ -25,15 +25,15 @@ import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
 
+    static final String TARGET_PATH = "/sdcard/Android/data/";
+
     TextView tvStatus, tvCountdown, tvDev, tvUpdates;
     Button btnStart, btnShizuku;
 
     boolean useOnStart = false;
     boolean running = false;
-
-    static final String TARGET_PATH = "/sdcard/Android/data/";
     static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
-    static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174";
+    static final String DOWNLOAD_URL = "https:
     static final String FOLDER_ACTIVATED = "ACTIVATED ✅";
     static final String FOLDER_DEACTIVATE = "DEACTIVATE ❌";
 
@@ -45,6 +45,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
+        if (!Integrity.verifyPackage(this)) {
+            Integrity.showTamperedDialog(this);
+            return;
+        }
 
         tvStatus = findViewById(R.id.tvStatus);
         tvCountdown = findViewById(R.id.tvCountdown);
@@ -53,8 +57,8 @@ public class MainActivity extends Activity {
         btnStart = findViewById(R.id.btnStart);
         btnShizuku = findViewById(R.id.btnShizuku);
 
-        tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"));
-        tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"));
+        tvDev.setOnClickListener(v -> openUrl("https:
+        tvUpdates.setOnClickListener(v -> openUrl("https:
         btnStart.setOnClickListener(v -> handleStart());
         btnShizuku.setOnClickListener(v -> checkShizuku());
 
@@ -90,8 +94,6 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> tvStatus.setText(text));
     }
 
-    // ═══════════ فحص الملفات ═══════════
-
     void checkFiles() {
         new Thread(() -> {
             try {
@@ -115,16 +117,14 @@ public class MainActivity extends Activity {
                 hiddenDir.mkdirs();
                 File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
 
-                // ✅ نسخ (مو قص) — الملف الأصلي يبقى
                 if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
-                    setStatus("📦 نسخ assets.zip...");
-                    copyFile(zip, hiddenZip);
+                    setStatus("📦 نقل assets.zip...");
+                    execRish("mv '" + zip.getAbsolutePath() + "' '" + hiddenZip.getAbsolutePath() + "'");
                 }
 
                 setStatus("⏳ فك الضغط...");
                 unzipJava(hiddenZip, hiddenDir);
 
-                // ابحث عن المجلدات داخل FF MAX HOLOGRAM... (أي عمق)
                 File foundAct = findDirRecursive(hiddenDir, FOLDER_ACTIVATED);
                 if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "ACTIVATED");
                 if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "activated");
@@ -137,14 +137,11 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                // ✅ نسخ المجلدات (مو قص) — الأصل يبقى
-                setStatus("📦 نسخ المجلدات...");
-                if (actDir.exists()) deleteRecursive(actDir);
-                if (deactDir.exists()) deleteRecursive(deactDir);
-                copyDirRecursive(foundAct, actDir);
-                copyDirRecursive(foundDeact, deactDir);
+                setStatus("📦 نقل المجلدات...");
+                execRish("rm -rf '" + actDir.getAbsolutePath() + "' '" + deactDir.getAbsolutePath() + "'");
+                execRish("mv '" + foundAct.getAbsolutePath() + "' '" + actDir.getAbsolutePath() + "'");
+                execRish("mv '" + foundDeact.getAbsolutePath() + "' '" + deactDir.getAbsolutePath() + "'");
 
-                // احذف assets.zip بعد الفك (اختياري)
                 hiddenZip.delete();
 
                 if (actDir.exists() && deactDir.exists()) {
@@ -258,8 +255,6 @@ public class MainActivity extends Activity {
         zin.close();
     }
 
-    // ═══════════ Shizuku ═══════════
-
     void checkShizuku() {
         setStatus("⏳ فحص Shizuku...");
         new Thread(() -> {
@@ -326,8 +321,6 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
-    // ═══════════ START / ON START ═══════════
-
     void handleStart() {
         if (running) return;
 
@@ -368,10 +361,8 @@ public class MainActivity extends Activity {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
 
-                // ✅ نسخ (cp) — الملفات الأصلية تبقى في 1dfi2j
                 execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
 
-                // ✅ فحص حقيقي — كم ملف انتقل؟
                 String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
                 int actualFiles = 0;
                 if (lsOut != null && !lsOut.trim().isEmpty()) {
@@ -380,7 +371,6 @@ public class MainActivity extends Activity {
 
                 int sourceCount = countFiles(new File(HIDDEN_DIR + folder));
 
-                // ✅ تحقق من وجود 1dfi2j ومجلداته
                 boolean hiddenOk = new File(HIDDEN_DIR + "activated").exists()
                         && new File(HIDDEN_DIR + "deactivate").exists();
 
