@@ -57,8 +57,8 @@ public class MainActivity extends Activity {
         btnStart = findViewById(R.id.btnStart);
         btnShizuku = findViewById(R.id.btnShizuku);
 
-        tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"); //
-        tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"); //
+        tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"));
+        tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"));
         btnStart.setOnClickListener(v -> handleStart());
         btnShizuku.setOnClickListener(v -> checkShizuku());
 
