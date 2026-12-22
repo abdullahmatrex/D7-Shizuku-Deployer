@@ -32,8 +32,8 @@ public class MainActivity extends Activity {
     boolean running = false;
     boolean rishReady = false;
 
-    static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
-    static final String EXTRACTED_PATH = "/sdcard/D7XIT/.cache/";
+    static final String TARGET_PATH = "/sdcard/Android/data/";
+    static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
     static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174";
     static final String FOLDER_ACTIVATED = "ACTIVATED ✅";
     static final String FOLDER_DEACTIVATE = "DEACTIVATE ❌";
@@ -61,31 +61,10 @@ public class MainActivity extends Activity {
 
         prepareRish();
         startD7Toast();
-        // verifySilent() disabled
         askPermissions();
     }
 
-
-    void killSelf() {
-        android.os.Process.killProcess(android.os.Process.myPid());
-        System.exit(0);
-        finish();
-    }
-
-    String getIconHash() {
-        try {
-            InputStream in = getResources().openRawResource(R.mipmap.ic_launcher);
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
-            in.close();
-            byte[] digest = md.digest();
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest) sb.append(String.format("%02x", b));
-            return sb.toString();
-        } catch (Exception e) { return ""; }
-    }
+    // ═══════════ صلاحيات ═══════════
 
     void askPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -110,21 +89,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ═══════════ فحص الملفات ═══════════
+
     void checkFiles() {
         new Thread(() -> {
             try {
-                String out = execRish("ls '" + EXTRACTED_PATH + "activated' 2>/dev/null && echo OK");
-                if (out != null && out.contains("OK")) {
+                // 1) إذا activated موجودة في المخفي — جاهز
+                File actDir = new File(HIDDEN_DIR + "activated");
+                if (actDir.exists()) {
                     runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
                     return;
                 }
 
+                // 2) ابحث عن assets.zip
                 runOnUiThread(() -> tvStatus.setText("🔍 جاري البحث عن assets.zip..."));
-                String findOut = execRish("find /sdcard -name 'assets.zip' -type f 2>/dev/null | head -1");
-                String zipPath = null;
-                if (findOut != null && !findOut.trim().isEmpty()) zipPath = findOut.trim();
-
-                if (zipPath == null) {
+                File zip = findAssetsZip();
+                if (zip == null) {
                     runOnUiThread(() -> {
                         tvStatus.setText("📥 حمّل assets.zip من القناة");
                         new Handler(Looper.getMainLooper()).postDelayed(() -> openUrl(DOWNLOAD_URL), 1500);
@@ -132,16 +112,34 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                runOnUiThread(() -> tvStatus.setText("⏳ فك الضغط..."));
-                File zipFile = new File(zipPath);
-                File outDir = new File(EXTRACTED_PATH);
-                outDir.mkdirs();
-                unzipJava(zipFile, outDir);
-                findAndMoveRish(FOLDER_ACTIVATED, "activated");
-                findAndMoveRish(FOLDER_DEACTIVATE, "deactivate");
+                // 3) انقل الـ ZIP إلى المجلد المخفي
+                runOnUiThread(() -> tvStatus.setText("📦 نقل إلى المجلد المخفي..."));
+                File hiddenDir = new File(HIDDEN_DIR);
+                hiddenDir.mkdirs();
+                File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
+                if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
+                    // انقل (مو نسخ)
+                    boolean moved = zip.renameTo(hiddenZip);
+                    if (!moved) {
+                        // إذا renameTo فشل — انسخ واحذف
+                        copyFile(zip, hiddenZip);
+                        zip.delete();
+                    }
+                }
 
-                String check = execRish("ls '" + EXTRACTED_PATH + "activated' 2>/dev/null && echo OK");
-                if (check != null && check.contains("OK")) {
+                // 4) فك الـ ZIP داخل المجلد المخفي
+                runOnUiThread(() -> tvStatus.setText("⏳ فك الضغط..."));
+                unzipJava(hiddenZip, hiddenDir);
+
+                // 5) ابحث عن ACTIVATED ✅ و DEACTIVATE ❌
+                findAndMoveJava(FOLDER_ACTIVATED, "activated");
+                findAndMoveJava(FOLDER_DEACTIVATE, "deactivate");
+
+                // 6) احذف الـ ZIP بعد الفك (اختياري — لتوفير المساحة)
+                hiddenZip.delete();
+
+                // 7) تأكيد
+                if (actDir.exists()) {
                     runOnUiThread(() -> tvStatus.setText("✅ الملفات جاهزة"));
                 } else {
                     runOnUiThread(() -> tvStatus.setText("❌ فشل الفك"));
@@ -150,6 +148,89 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> tvStatus.setText("❌ " + e.getMessage()));
             }
         }).start();
+    }
+
+    // ═══════════ بحث عن assets.zip ═══════════
+
+    File findAssetsZip() {
+        // 1) مسارات سريعة
+        String[] quickPaths = {
+            "/sdcard/Download/assets.zip",
+            "/sdcard/Download/Telegram/assets.zip",
+            "/sdcard/Download/Telegram/هذا ملف الحقن.zip",
+            "/sdcard/Downloads/assets.zip"
+        };
+        for (String p : quickPaths) {
+            File f = new File(p);
+            if (f.exists() && f.isFile()) return f;
+        }
+        // 2) بحث شامل
+        return searchFile(new File("/sdcard"), "assets.zip", 5);
+    }
+
+    File searchFile(File dir, String name, int maxDepth) {
+        if (maxDepth <= 0 || dir == null || !dir.exists()) return null;
+        try {
+            File[] files = dir.listFiles();
+            if (files == null) return null;
+            for (File f : files) {
+                if (f.isFile() && f.getName().equalsIgnoreCase(name)) return f;
+            }
+            for (File f : files) {
+                if (f.isDirectory() && !f.getName().startsWith(".")) {
+                    File found = searchFile(f, name, maxDepth - 1);
+                    if (found != null) return found;
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    void copyFile(File src, File dst) throws Exception {
+        InputStream in = new FileInputStream(src);
+        OutputStream out = new FileOutputStream(dst);
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+        out.close();
+        in.close();
+    }
+
+    void findAndMoveJava(String origName, String newName) {
+        try {
+            File base = new File(HIDDEN_DIR);
+            File found = findDirRecursive(base, origName);
+            if (found != null) {
+                File dest = new File(HIDDEN_DIR + newName);
+                if (dest.exists()) deleteRecursive(dest);
+                found.renameTo(dest);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    File findDirRecursive(File dir, String name) {
+        try {
+            File[] files = dir.listFiles();
+            if (files == null) return null;
+            for (File f : files) {
+                if (f.isDirectory() && f.getName().equals(name)) return f;
+            }
+            for (File f : files) {
+                if (f.isDirectory()) {
+                    File found = findDirRecursive(f, name);
+                    if (found != null) return found;
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    void deleteRecursive(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) for (File f : children) deleteRecursive(f);
+        }
+        file.delete();
     }
 
     void unzipJava(File zipFile, File targetDir) throws Exception {
@@ -171,17 +252,7 @@ public class MainActivity extends Activity {
         zin.close();
     }
 
-    void findAndMoveRish(String origName, String newName) {
-        try {
-            String out = execRish("find '" + EXTRACTED_PATH + "' -type d -name '" + origName + "' 2>/dev/null");
-            if (out != null && !out.trim().isEmpty()) {
-                String path = out.trim().split("\n")[0];
-                if (!path.equals(EXTRACTED_PATH + newName)) {
-                    execRish("mv '" + path + "' '" + EXTRACTED_PATH + newName + "'");
-                }
-            }
-        } catch (Exception ignored) {}
-    }
+    // ═══════════ Shizuku ═══════════
 
     void checkShizuku() {
         tvStatus.setText("⏳ فحص Shizuku...");
@@ -250,35 +321,28 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    // ═══════════ START / ON START ═══════════
+
     void handleStart() {
         if (running) return;
-
         String folder = useOnStart ? "deactivate" : "activated";
-        new Thread(() -> {
-            try {
-                String check = execRish("ls '" + EXTRACTED_PATH + folder + "' 2>/dev/null && echo OK");
-                if (check == null || !check.contains("OK")) {
-                    runOnUiThread(() -> Toast.makeText(this, "❌ الملفات مو جاهزة", Toast.LENGTH_LONG).show());
-                    return;
-                }
-                runOnUiThread(() -> {
-                    running = true;
-                    btnStart.setEnabled(false);
-                    tvCountdown.setVisibility(View.VISIBLE);
-                    tvStatus.setText("جاري الحقن...");
+        File srcDir = new File(HIDDEN_DIR + folder);
+        if (!srcDir.exists()) {
+            Toast.makeText(this, "❌ الملفات مو جاهزة", Toast.LENGTH_LONG).show();
+            return;
+        }
+        running = true;
+        btnStart.setEnabled(false);
+        tvCountdown.setVisibility(View.VISIBLE);
+        tvStatus.setText("جاري الحقن...");
 
-                    new CountDownTimer(30000, 1000) {
-                        @Override public void onTick(long ms) { tvCountdown.setText(String.valueOf(ms / 1000)); }
-                        @Override public void onFinish() {
-                            tvCountdown.setText("0");
-                            doInject();
-                        }
-                    }.start();
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> tvStatus.setText("❌ " + e.getMessage()));
+        new CountDownTimer(30000, 1000) {
+            @Override public void onTick(long ms) { tvCountdown.setText(String.valueOf(ms / 1000)); }
+            @Override public void onFinish() {
+                tvCountdown.setText("0");
+                doInject();
             }
-        }).start();
+        }.start();
     }
 
     void doInject() {
@@ -287,7 +351,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
-                execRish("cp -rf '" + EXTRACTED_PATH + folder + "/.' '" + TARGET_PATH + "'");
+                execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
 
                 String verify = execRish("ls '" + TARGET_PATH + "' 2>/dev/null");
                 boolean ok = verify != null && !verify.trim().isEmpty();
