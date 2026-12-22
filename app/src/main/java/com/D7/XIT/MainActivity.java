@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     boolean useOnStart = false;
     boolean running = false;
 
-    static final String TARGET_PATH = "/sdcard/Android/data/";
+    static final String TARGET_PATH = "/sdcard/Android/data/com.D7.shotter/files/";
     static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
     static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174";
     static final String FOLDER_ACTIVATED = "ACTIVATED ✅";
@@ -63,8 +63,6 @@ public class MainActivity extends Activity {
         askPermissions();
     }
 
-    // ═══════════ صلاحيات ═══════════
-
     void askPermissions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
@@ -88,8 +86,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ═══════════ تحديث الحالة (بدون تداخل) ═══════════
-
     void setStatus(String text) {
         runOnUiThread(() -> tvStatus.setText(text));
     }
@@ -107,6 +103,7 @@ public class MainActivity extends Activity {
                     return;
                 }
 
+                // 1) ابحث عن assets.zip
                 setStatus("🔍 البحث عن assets.zip...");
                 File zip = findAssetsZip();
                 if (zip == null) {
@@ -115,11 +112,12 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                setStatus("📦 نقل إلى المجلد المخفي...");
+                // 2) انقل assets.zip إلى HIDDEN_DIR إذا مو موجود
                 File hiddenDir = new File(HIDDEN_DIR);
                 hiddenDir.mkdirs();
                 File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
                 if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
+                    setStatus("📦 نقل assets.zip...");
                     boolean moved = zip.renameTo(hiddenZip);
                     if (!moved) {
                         copyFile(zip, hiddenZip);
@@ -127,16 +125,38 @@ public class MainActivity extends Activity {
                     }
                 }
 
+                // 3) فك الـ ZIP
                 setStatus("⏳ فك الضغط...");
                 unzipJava(hiddenZip, hiddenDir);
-                findAndMoveJava(FOLDER_ACTIVATED, "activated");
-                findAndMoveJava(FOLDER_DEACTIVATE, "deactivate");
+
+                // 4) ابحث عن ACTIVATED ✅ / DEACTIVATE ❌ (في أي عمق — داخل FF MAX HOLOGRAM...)
+                setStatus("🔍 البحث عن المجلدات...");
+                File foundAct = findDirRecursive(hiddenDir, FOLDER_ACTIVATED);
+                if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "ACTIVATED");
+                if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "activated");
+                File foundDeact = findDirRecursive(hiddenDir, FOLDER_DEACTIVATE);
+                if (foundDeact == null) foundDeact = findDirRecursive(hiddenDir, "DEACTIVATE");
+                if (foundDeact == null) foundDeact = findDirRecursive(hiddenDir, "deactivate");
+
+                if (foundAct == null || foundDeact == null) {
+                    setStatus("❌ ما لقيت الملفات");
+                    return;
+                }
+
+                // 5) انقلهم إلى HIDDEN_DIR/activated و deactivate
+                setStatus("📦 نقل المجلدات...");
+                if (actDir.exists()) deleteRecursive(actDir);
+                if (deactDir.exists()) deleteRecursive(deactDir);
+                foundAct.renameTo(actDir);
+                foundDeact.renameTo(deactDir);
+
+                // 6) احذف assets.zip
                 hiddenZip.delete();
 
                 if (actDir.exists() && deactDir.exists()) {
                     setStatus("✅ الملفات جاهزة");
                 } else {
-                    setStatus("❌ فشل الفك");
+                    setStatus("❌ فشل النقل");
                 }
             } catch (Exception e) {
                 setStatus("❌ " + e.getMessage());
@@ -146,6 +166,7 @@ public class MainActivity extends Activity {
 
     File findAssetsZip() {
         String[] quickPaths = {
+            HIDDEN_DIR + "assets.zip",
             "/sdcard/Download/assets.zip",
             "/sdcard/Download/Telegram/assets.zip",
             "/sdcard/Download/Telegram/هذا ملف الحقن.zip"
@@ -183,18 +204,6 @@ public class MainActivity extends Activity {
         while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
         out.close();
         in.close();
-    }
-
-    void findAndMoveJava(String origName, String newName) {
-        try {
-            File base = new File(HIDDEN_DIR);
-            File found = findDirRecursive(base, origName);
-            if (found != null) {
-                File dest = new File(HIDDEN_DIR + newName);
-                if (dest.exists()) deleteRecursive(dest);
-                found.renameTo(dest);
-            }
-        } catch (Exception ignored) {}
     }
 
     File findDirRecursive(File dir, String name) {
@@ -321,10 +330,6 @@ public class MainActivity extends Activity {
             return;
         }
 
-        // احسب عدد الملفات الي راح تنتقل
-        int count = countFiles(srcDir);
-        final int totalFiles = count;
-
         running = true;
         btnStart.setEnabled(false);
         btnStart.setAlpha(0.4f);
@@ -334,15 +339,57 @@ public class MainActivity extends Activity {
         new CountDownTimer(30000, 1000) {
             @Override public void onTick(long ms) {
                 tvCountdown.setText(String.valueOf(ms / 1000));
-                if (ms < 30000 && ms > 29000) setStatus("⏳ جاري التحضير...");
-                else if (ms < 20000 && ms > 19000) setStatus("⏳ التحقق من الملفات...");
-                else if (ms < 10000 && ms > 9000) setStatus("⏳ الحقن على وشك...");
+                if (ms < 30000 && ms > 28000) setStatus("⏳ جاري التحضير...");
+                else if (ms < 15000 && ms > 14000) setStatus("⏳ التحقق من الملفات...");
+                else if (ms < 5000 && ms > 4000) setStatus("⏳ الحقن على وشك...");
             }
             @Override public void onFinish() {
                 tvCountdown.setText("0");
-                doInject(totalFiles);
+                doInject();
             }
         }.start();
+    }
+
+    void doInject() {
+        final boolean isDeactivate = useOnStart;
+        String folder = isDeactivate ? "deactivate" : "activated";
+
+        setStatus("⏳ جاري الحقن...");
+
+        new Thread(() -> {
+            try {
+                execRish("mkdir -p '" + TARGET_PATH + "'");
+                execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
+
+                // فحص حقيقي
+                String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
+                int actualFiles = 0;
+                if (lsOut != null && !lsOut.trim().isEmpty()) {
+                    actualFiles = lsOut.trim().split("\n").length;
+                }
+                int sourceCount = countFiles(new File(HIDDEN_DIR + folder));
+                final int finalActual = actualFiles;
+                final int finalSource = sourceCount;
+
+                runOnUiThread(() -> {
+                    if (finalActual >= finalSource && finalSource > 0) {
+                        Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
+                        setStatus("✅ تم الحقن (" + finalActual + " ملف)");
+                        useOnStart = !useOnStart;
+                        btnStart.setText(useOnStart ? "ON START" : "START");
+                    } else if (finalActual > 0) {
+                        Toast.makeText(this, "⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")", Toast.LENGTH_LONG).show();
+                        setStatus("⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")");
+                    } else {
+                        Toast.makeText(this, "❌ فشل الحقن", Toast.LENGTH_LONG).show();
+                        setStatus("❌ فشل الحقن");
+                    }
+                    resetBtn();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { setStatus("❌ " + e.getMessage()); resetBtn(); });
+            }
+        }).start();
     }
 
     int countFiles(File dir) {
@@ -355,59 +402,6 @@ public class MainActivity extends Activity {
             }
         }
         return count;
-    }
-
-    void doInject(int expectedFiles) {
-        final boolean isDeactivate = useOnStart;
-        String folder = isDeactivate ? "deactivate" : "activated";
-
-        setStatus("⏳ جاري الحقن...");
-
-        new Thread(() -> {
-            try {
-                execRish("mkdir -p '" + TARGET_PATH + "'");
-
-                // نسخ الملفات
-                execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
-
-                // ✅ فحص حقيقي — كم ملف انتقل؟
-                String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
-                int actualFiles = 0;
-                if (lsOut != null && !lsOut.trim().isEmpty()) {
-                    actualFiles = lsOut.trim().split("\n").length;
-                }
-
-                // فحص عدد الملفات الكلي في المصدر (للتحقق)
-                int sourceCount = countFiles(new File(HIDDEN_DIR + folder));
-
-                final int finalActual = actualFiles;
-                final int finalSource = sourceCount;
-
-                runOnUiThread(() -> {
-                    if (finalActual >= finalSource && finalSource > 0) {
-                        // ✅ حقن ناجح
-                        Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
-                        setStatus("✅ تم الحقن (" + finalActual + " ملف)");
-                        useOnStart = !useOnStart;
-                        btnStart.setText(useOnStart ? "ON START" : "START");
-                    } else if (finalActual > 0) {
-                        // ⚠️ حقن جزئي
-                        Toast.makeText(this, "⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")", Toast.LENGTH_LONG).show();
-                        setStatus("⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")");
-                    } else {
-                        // ❌ فشل
-                        Toast.makeText(this, "❌ فشل الحقن", Toast.LENGTH_LONG).show();
-                        setStatus("❌ فشل الحقن");
-                    }
-                    resetBtn();
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    setStatus("❌ " + e.getMessage());
-                    resetBtn();
-                });
-            }
-        }).start();
     }
 
     void resetBtn() {
