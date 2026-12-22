@@ -16,13 +16,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.nio.file.Files;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
 
@@ -33,8 +30,9 @@ public class MainActivity extends Activity {
 
     boolean useOnStart = false;
     boolean running = false;
+
     static final String HIDDEN_DIR = "/sdcard/1dfi2j/";
-    static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174"; //
+    static final String DOWNLOAD_URL = "https://t.me/D7Comunity/174";
     static final String FOLDER_ACTIVATED = "ACTIVATED ✅";
     static final String FOLDER_DEACTIVATE = "DEACTIVATE ❌";
 
@@ -46,6 +44,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
+
         if (!Integrity.verifyPackage(this)) {
             Integrity.showTamperedDialog(this);
             return;
@@ -102,8 +101,12 @@ public class MainActivity extends Activity {
                 File deactDir = new File(HIDDEN_DIR + "deactivate");
 
                 if (actDir.exists() && deactDir.exists()) {
-                    setStatus("✅ الملفات جاهزة");
-                    return;
+                    int a = countFilesJava(actDir);
+                    int d = countFilesJava(deactDir);
+                    if (a > 0 && d > 0) {
+                        setStatus("✅ تم إنشاء المجلدات (" + a + "+" + d + " ملف)");
+                        return;
+                    }
                 }
 
                 setStatus("🔍 البحث عن assets.zip...");
@@ -117,7 +120,6 @@ public class MainActivity extends Activity {
                 File hiddenDir = new File(HIDDEN_DIR);
                 hiddenDir.mkdirs();
                 File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
-
                 if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
                     setStatus("📦 نقل assets.zip...");
                     execRish("mv '" + zip.getAbsolutePath() + "' '" + hiddenZip.getAbsolutePath() + "'");
@@ -126,6 +128,7 @@ public class MainActivity extends Activity {
                 setStatus("⏳ فك الضغط...");
                 unzipJava(hiddenZip, hiddenDir);
 
+                setStatus("📦 تنظيم المجلدات...");
                 File foundAct = findDirRecursive(hiddenDir, FOLDER_ACTIVATED);
                 if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "ACTIVATED");
                 if (foundAct == null) foundAct = findDirRecursive(hiddenDir, "activated");
@@ -138,17 +141,18 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                setStatus("📦 نقل المجلدات...");
-                execRish("rm -rf '" + actDir.getAbsolutePath() + "' '" + deactDir.getAbsolutePath() + "'");
-                execRish("mv '" + foundAct.getAbsolutePath() + "' '" + actDir.getAbsolutePath() + "'");
-                execRish("mv '" + foundDeact.getAbsolutePath() + "' '" + deactDir.getAbsolutePath() + "'");
-
+                if (actDir.exists()) deleteRecursive(actDir);
+                if (deactDir.exists()) deleteRecursive(deactDir);
+                foundAct.renameTo(actDir);
+                foundDeact.renameTo(deactDir);
                 hiddenZip.delete();
 
-                if (actDir.exists() && deactDir.exists()) {
-                    setStatus("✅ الملفات جاهزة");
+                int a = countFilesJava(actDir);
+                int d = countFilesJava(deactDir);
+                if (a > 0 && d > 0) {
+                    setStatus("✅ تم إنشاء المجلدات (" + a + "+" + d + " ملف)");
                 } else {
-                    setStatus("❌ فشل النسخ");
+                    setStatus("⚠️ المجلدات فاضية");
                 }
             } catch (Exception e) {
                 setStatus("❌ " + e.getMessage());
@@ -188,28 +192,6 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    void copyFile(File src, File dst) throws Exception {
-        java.nio.file.Files.copy(src.toPath(), dst.toPath(),
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-            java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
-    }
-
-    void copyDirRecursive(File srcDir, File dstDir) throws Exception {
-        if (!dstDir.exists()) dstDir.mkdirs();
-        java.nio.file.Files.walk(srcDir.toPath()).forEach(srcPath -> {
-            try {
-                java.nio.file.Path dstPath = dstDir.toPath().resolve(srcDir.toPath().relativize(srcPath));
-                if (java.nio.file.Files.isDirectory(srcPath)) {
-                    java.nio.file.Files.createDirectories(dstPath);
-                } else {
-                    java.nio.file.Files.copy(srcPath, dstPath,
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                        java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
-                }
-            } catch (Exception ignored) {}
-        });
-    }
-
     File findDirRecursive(File dir, String name) {
         try {
             File[] files = dir.listFiles();
@@ -236,8 +218,8 @@ public class MainActivity extends Activity {
     }
 
     void unzipJava(File zipFile, File targetDir) throws Exception {
-        ZipInputStream zin = new ZipInputStream(new FileInputStream(zipFile));
-        ZipEntry entry;
+        java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new FileInputStream(zipFile));
+        java.util.zip.ZipEntry entry;
         byte[] buf = new byte[16384];
         while ((entry = zin.getNextEntry()) != null) {
             File out = new File(targetDir, entry.getName());
@@ -252,6 +234,13 @@ public class MainActivity extends Activity {
             zin.closeEntry();
         }
         zin.close();
+    }
+
+    int countFilesJava(File dir) {
+        int c = 0;
+        File[] ff = dir.listFiles();
+        if (ff != null) for (File f : ff) c += f.isDirectory() ? countFilesJava(f) : 1;
+        return c;
     }
 
     void checkShizuku() {
@@ -325,7 +314,7 @@ public class MainActivity extends Activity {
 
         String folder = useOnStart ? "deactivate" : "activated";
         File srcDir = new File(HIDDEN_DIR + folder);
-        if (!srcDir.exists()) {
+        if (!srcDir.exists() || countFilesJava(srcDir) == 0) {
             setStatus("❌ الملفات مو جاهزة");
             return;
         }
@@ -340,8 +329,8 @@ public class MainActivity extends Activity {
             @Override public void onTick(long ms) {
                 tvCountdown.setText(String.valueOf(ms / 1000));
                 if (ms < 30000 && ms > 28000) setStatus("⏳ جاري التحضير...");
-                else if (ms < 15000 && ms > 14000) setStatus("⏳ التحقق من الملفات...");
-                else if (ms < 5000 && ms > 4000) setStatus("⏳ الحقن على وشك...");
+                else if (ms < 15000 && ms > 14000) setStatus("⏳ التحقق...");
+                else if (ms < 5000 && ms > 4000) setStatus("⏳ الحقن...");
             }
             @Override public void onFinish() {
                 tvCountdown.setText("0");
@@ -353,34 +342,26 @@ public class MainActivity extends Activity {
     void doInject() {
         final boolean isDeactivate = useOnStart;
         String folder = isDeactivate ? "deactivate" : "activated";
+        final int sourceCount = countFilesJava(new File(HIDDEN_DIR + folder));
 
         setStatus("⏳ جاري الحقن...");
 
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
+                execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
 
-                copyDirRecursive(new File(HIDDEN_DIR + folder), new File(TARGET_PATH));
-
-                String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
+                String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null | wc -l");
                 int actualFiles = 0;
-                if (lsOut != null && !lsOut.trim().isEmpty()) {
-                    actualFiles = lsOut.trim().split("\n").length;
-                }
-
-                int sourceCount = countFiles(new File(HIDDEN_DIR + folder));
-
-                boolean hiddenOk = new File(HIDDEN_DIR + "activated").exists()
-                        && new File(HIDDEN_DIR + "deactivate").exists();
+                try { actualFiles = Integer.parseInt(lsOut.trim()); } catch (Exception ignored) {}
 
                 final int finalActual = actualFiles;
                 final int finalSource = sourceCount;
-                final boolean finalHidden = hiddenOk;
 
                 runOnUiThread(() -> {
-                    if (finalActual >= finalSource && finalSource > 0 && finalHidden) {
+                    if (finalActual > 0 && finalActual >= finalSource) {
                         Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
-                        setStatus("✅ تم الحقن (" + finalActual + " ملف)");
+                        setStatus(isDeactivate ? "✅ تم الإطفاء (" + finalActual + " ملف)" : "✅ تم التشغيل (" + finalActual + " ملف)");
                         useOnStart = !useOnStart;
                         btnStart.setText(useOnStart ? "ON START" : "START");
                     } else if (finalActual > 0) {
@@ -396,18 +377,6 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> { setStatus("❌ " + e.getMessage()); resetBtn(); });
             }
         }).start();
-    }
-
-    int countFiles(File dir) {
-        int count = 0;
-        File[] files = dir.listFiles();
-        if (files != null) {
-            for (File f : files) {
-                if (f.isDirectory()) count += countFiles(f);
-                else count++;
-            }
-        }
-        return count;
     }
 
     void resetBtn() {
@@ -431,9 +400,7 @@ public class MainActivity extends Activity {
 
     void stopD7Toast() {
         toastActive = false;
-        if (toastHandler != null && toastRunnable != null) {
-            toastHandler.removeCallbacks(toastRunnable);
-        }
+        if (toastHandler != null && toastRunnable != null) toastHandler.removeCallbacks(toastRunnable);
     }
 
     void openUrl(String url) {
