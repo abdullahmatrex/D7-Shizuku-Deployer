@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -188,27 +189,25 @@ public class MainActivity extends Activity {
     }
 
     void copyFile(File src, File dst) throws Exception {
-        InputStream in = new FileInputStream(src);
-        OutputStream out = new FileOutputStream(dst);
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
-        out.close();
-        in.close();
+        java.nio.file.Files.copy(src.toPath(), dst.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
     }
 
     void copyDirRecursive(File srcDir, File dstDir) throws Exception {
         if (!dstDir.exists()) dstDir.mkdirs();
-        File[] files = srcDir.listFiles();
-        if (files == null) return;
-        for (File f : files) {
-            File dest = new File(dstDir, f.getName());
-            if (f.isDirectory()) {
-                copyDirRecursive(f, dest);
-            } else {
-                copyFile(f, dest);
-            }
-        }
+        java.nio.file.Files.walk(srcDir.toPath()).forEach(srcPath -> {
+            try {
+                java.nio.file.Path dstPath = dstDir.toPath().resolve(srcDir.toPath().relativize(srcPath));
+                if (java.nio.file.Files.isDirectory(srcPath)) {
+                    java.nio.file.Files.createDirectories(dstPath);
+                } else {
+                    java.nio.file.Files.copy(srcPath, dstPath,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.COPY_ATTRIBUTES);
+                }
+            } catch (Exception ignored) {}
+        });
     }
 
     File findDirRecursive(File dir, String name) {
@@ -361,7 +360,7 @@ public class MainActivity extends Activity {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
 
-                execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
+                copyDirRecursive(new File(HIDDEN_DIR + folder), new File(TARGET_PATH));
 
                 String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null");
                 int actualFiles = 0;
