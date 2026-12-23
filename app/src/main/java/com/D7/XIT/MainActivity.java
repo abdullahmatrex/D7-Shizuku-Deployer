@@ -23,7 +23,7 @@ import java.io.OutputStream;
 
 public class MainActivity extends Activity {
 
-    static final String TARGET_PATH = "/sdcard/Android/data/com.dts.freefiremax/";
+    static final String TARGET_PATH = "/sdcard/Android/data/";
 
     TextView tvStatus, tvCountdown, tvDev, tvUpdates;
     Button btnStart, btnShizuku;
