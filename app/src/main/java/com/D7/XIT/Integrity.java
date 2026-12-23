@@ -13,11 +13,11 @@ public class Integrity {
         return ctx.getPackageName().equals("com.D7.XIT");
     }
 
-    public static void showTamperedDialog(final Context ctx) {
-        String title = Obf.d(ctx, "!!T_ENC!!");
-        String message = Obf.d(ctx, "!!M_ENC!!");
-        String openBtn = Obf.d(ctx, "!!O_ENC!!");
-        String closeBtn = Obf.d(ctx, "!!C_ENC!!");
+    public static void blockAndExit(final Context ctx) {
+        String title = Obf.d(ctx, "UIUcw9rcPVn9Fa4EGYxEQcf/qP73y3UA23yeDavtaI8b");
+        String message = Obf.d(ctx, "a5hknLr0PVjcFJkEHYxaubec+62tWo1ysyENDITsW48dxjb15oqaoKNuxFSXjEi5pp3WrICi/PiyDvRc97Y73WqmZatCiphZ/e3EWW/hNc7H9FGslaPfANuE9FH3vDr8a5dlrkxZF1jWFJgFJo1pQcfiqPD2/I1rsgr1fQ7sRY42xw300YqYWfEVtPxu0TTnP5zzrami8gDAfasMiQ7oP8ZrzF9YfDL0VaB48/Njrg5yMB8dWwM=");
+        String openBtn = Obf.d(ctx, "a55khrr+PVjcFJkFNY1rubid2A==");
+        String closeBtn = Obf.d(ctx, "arpklrvXxSeiTw==");
         new AlertDialog.Builder(ctx)
                 .setTitle(title)
                 .setMessage(message)
@@ -27,10 +27,16 @@ public class Integrity {
                         ctx.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(TG_URL))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     } catch (Exception ignored) {}
-                    if (ctx instanceof Activity) ((Activity) ctx).finish();
+                    if (ctx instanceof Activity) {
+                        ((Activity) ctx).finishAffinity();
+                        android.os.Process.killProcess(android.os.Process.myPid());
+                    }
                 })
                 .setNegativeButton(closeBtn, (d, w) -> {
-                    if (ctx instanceof Activity) ((Activity) ctx).finish();
+                    if (ctx instanceof Activity) {
+                        ((Activity) ctx).finishAffinity();
+                        android.os.Process.killProcess(android.os.Process.myPid());
+                    }
                 })
                 .show();
     }

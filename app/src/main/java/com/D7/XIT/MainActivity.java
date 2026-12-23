@@ -23,7 +23,7 @@ import java.io.OutputStream;
 
 public class MainActivity extends Activity {
 
-    static final String TARGET_PATH = "/sdcard/Android/data/com.dts.freefiremax/files/";
+    static final String TARGET_PATH = "/sdcard/Android/data/com.dts.freefiremax/";
 
     TextView tvStatus, tvCountdown, tvDev, tvUpdates;
     Button btnStart, btnShizuku;
@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         if (!Integrity.verifyPackage(this)) {
-            Integrity.showTamperedDialog(this);
+            Integrity.blockAndExit(this);
             return;
         }
 
@@ -109,10 +109,10 @@ public class MainActivity extends Activity {
                     }
                 }
 
-                setStatus("🔍 البحث عن assets.zip...");
+                setStatus("🔍 البحث عن ملف الأصول...");
                 File zip = findAssetsZip();
                 if (zip == null) {
-                    setStatus("📥 حمّل assets.zip من القناة");
+                    setStatus("📥 حمّل ملف الأصول من القناة");
                     new Handler(Looper.getMainLooper()).postDelayed(() -> openUrl(DOWNLOAD_URL), 1500);
                     return;
                 }
@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
                 hiddenDir.mkdirs();
                 File hiddenZip = new File(HIDDEN_DIR + "assets.zip");
                 if (!zip.getAbsolutePath().equals(hiddenZip.getAbsolutePath())) {
-                    setStatus("📦 نقل assets.zip...");
+                    setStatus("📦 نقل ملف الأصول...");
                     execRish("mv '" + zip.getAbsolutePath() + "' '" + hiddenZip.getAbsolutePath() + "'");
                 }
 
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
                 if (foundDeact == null) foundDeact = findDirRecursive(hiddenDir, "deactivate");
 
                 if (foundAct == null || foundDeact == null) {
-                    setStatus("❌ ما لقيت الملفات");
+                    setStatus("❌ لم يتم العثور على الملفات");
                     return;
                 }
 
@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
                 if (a > 0 && d > 0) {
                     setStatus("✅ تم إنشاء المجلدات (" + a + "+" + d + " ملف)");
                 } else {
-                    setStatus("⚠️ المجلدات فاضية");
+                    setStatus("⚠️ المجلدات فارغة");
                 }
             } catch (Exception e) {
                 setStatus("❌ " + e.getMessage());
@@ -249,12 +249,12 @@ public class MainActivity extends Activity {
             try {
                 String out = execRish("id");
                 if (out != null && out.contains("uid=2000")) {
-                    setStatus("✅ Shizuku شغال");
+                    setStatus("✅ Shizuku يعمل");
                 } else {
-                    setStatus("⚠️ افتح Shizuku Manager");
+                    setStatus("⚠️ افتح مدير Shizuku");
                 }
             } catch (Exception e) {
-                setStatus("⚠️ افتح Shizuku Manager");
+                setStatus("⚠️ افتح مدير Shizuku");
             }
         }).start();
     }
@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
             dex.setReadable(true);
             dex.setWritable(false);
         } catch (Exception e) {
-            setStatus("❌ rish: " + e.getMessage());
+            setStatus("❌ خطأ rish: " + e.getMessage());
         }
     }
 
@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
 
     String execRish(String cmd) throws Exception {
         File dex = new File(getCodeCacheDir(), "rish_shizuku.dex");
-        if (!dex.exists()) throw new Exception("dex not found");
+        if (!dex.exists()) throw new Exception("ملف dex غير موجود");
         dex.setReadable(true);
         dex.setWritable(false);
 
@@ -315,7 +315,7 @@ public class MainActivity extends Activity {
         String folder = useOnStart ? "deactivate" : "activated";
         File srcDir = new File(HIDDEN_DIR + folder);
         if (!srcDir.exists() || countFilesJava(srcDir) == 0) {
-            setStatus("❌ الملفات مو جاهزة");
+            setStatus("❌ الملفات غير جاهزة");
             return;
         }
 
@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
                 tvCountdown.setText(String.valueOf(ms / 1000));
                 if (ms < 30000 && ms > 28000) setStatus("⏳ جاري التحضير...");
                 else if (ms < 15000 && ms > 14000) setStatus("⏳ التحقق...");
-                else if (ms < 5000 && ms > 4000) setStatus("⏳ الحقن...");
+                else if (ms < 5000 && ms > 4000) setStatus("⏳ جاري الحقن...");
             }
             @Override public void onFinish() {
                 tvCountdown.setText("0");
@@ -349,7 +349,8 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
-                execRish("cp -rf '" + HIDDEN_DIR + folder + "/.' '" + TARGET_PATH + "'");
+                execRish("find '" + HIDDEN_DIR + folder + "' -mindepth 1 -maxdepth 1 ! -name 'UnityShaderCache' -exec cp -rf {} '" + TARGET_PATH + "' \\;");
+                execRish("rm -rf '" + TARGET_PATH + "UnityShaderCache' 2>/dev/null");
 
                 String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null | wc -l");
                 int actualFiles = 0;
@@ -363,7 +364,7 @@ public class MainActivity extends Activity {
                         Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
                         setStatus(isDeactivate ? "✅ تم الإطفاء (" + finalActual + " ملف)" : "✅ تم التشغيل (" + finalActual + " ملف)");
                         useOnStart = !useOnStart;
-                        btnStart.setText(useOnStart ? "ON START" : "START");
+                        btnStart.setText(useOnStart ? "إيقاف" : "تشغيل");
                     } else if (finalActual > 0) {
                         Toast.makeText(this, "⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")", Toast.LENGTH_LONG).show();
                         setStatus("⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")");
