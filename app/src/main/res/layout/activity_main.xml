@@ -4,11 +4,9 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <ImageView
+    <com.D7.XIT.D7BackgroundView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        android:src="@drawable/bg" />
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -60,22 +58,42 @@
             android:visibility="gone"
             android:layout_marginBottom="16dp" />
 
-        <Button
-            android:id="@+id/btnStart"
-            android:layout_width="180dp"
-            android:layout_height="180dp"
-            android:text="START"
-            android:textColor="#4ADE80"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:background="@drawable/circle_button"
-            android:stateListAnimator="@null" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <Button
+                android:id="@+id/btnStart"
+                android:layout_width="160dp"
+                android:layout_height="160dp"
+                android:text="تشغيل"
+                android:textColor="#4ADE80"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:background="@drawable/circle_button"
+                android:layout_marginEnd="12dp"
+                android:stateListAnimator="@null" />
+
+            <Button
+                android:id="@+id/btnStop"
+                android:layout_width="160dp"
+                android:layout_height="160dp"
+                android:text="إيقاف"
+                android:textColor="#F44336"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:background="@drawable/circle_button_red"
+                android:layout_marginStart="12dp"
+                android:stateListAnimator="@null" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnShizuku"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🔌 فحص Shizuku"
+            android:text="فحص Shizuku"
             android:textColor="#4ADE80"
             android:layout_marginTop="16dp" />
     </LinearLayout>

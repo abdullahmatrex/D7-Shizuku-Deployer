@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     static final String TARGET_PATH = "/sdcard/Android/data/";
 
     TextView tvStatus, tvCountdown, tvDev, tvUpdates;
-    Button btnStart, btnShizuku;
+    Button btnStart, btnStop, btnShizuku;
 
     boolean useOnStart = false;
     boolean running = false;
@@ -56,17 +56,19 @@ public class MainActivity extends Activity {
         tvDev = findViewById(R.id.tvDev);
         tvUpdates = findViewById(R.id.tvUpdates);
         btnStart = findViewById(R.id.btnStart);
+        btnStop = findViewById(R.id.btnStop);
         btnShizuku = findViewById(R.id.btnShizuku);
 
         tvDev.setOnClickListener(v -> openUrl("https://t.me/abod_7ro"));
         tvUpdates.setOnClickListener(v -> openUrl("https://t.me/D7Comunity"));
-        btnStart.setOnClickListener(v -> handleStart());
+        btnStart.setOnClickListener(v -> handleAction(false));
+        btnStop.setOnClickListener(v -> handleAction(true));
         btnShizuku.setOnClickListener(v -> checkShizuku());
 
         prepareRish();
         startD7Toast();
         askPermissions();
-        loadState();
+        
     }
 
     void askPermissions() {
@@ -92,20 +94,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    void loadState() {
-        try {
-            SharedPreferences sp = getSharedPreferences("d7_state", MODE_PRIVATE);
-            useOnStart = sp.getBoolean("use_on_start", false);
-            btnStart.setText(useOnStart ? "إيقاف" : "تشغيل");
-        } catch (Exception ignored) {}
-    }
+    
 
-    void saveState() {
-        try {
-            SharedPreferences sp = getSharedPreferences("d7_state", MODE_PRIVATE);
-            sp.edit().putBoolean("use_on_start", useOnStart).apply();
-        } catch (Exception ignored) {}
-    }
+    
 
     void setStatus(String text) {
         runOnUiThread(() -> tvStatus.setText(text));
@@ -326,19 +317,21 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
-    void handleStart() {
+    void handleAction(boolean isStop) {
         if (running) return;
 
-        String folder = useOnStart ? "deactivate" : "activated";
+        String folder = isStop ? "deactivate" : "activated";
         File srcDir = new File(HIDDEN_DIR + folder);
         if (!srcDir.exists() || countFilesJava(srcDir) == 0) {
-            setStatus("❌ الملفات غير جاهزة");
+            setStatus(isStop ? "❌ ملفات الإيقاف غير جاهزة" : "❌ ملفات التشغيل غير جاهزة");
             return;
         }
 
         running = true;
         btnStart.setEnabled(false);
+        btnStop.setEnabled(false);
         btnStart.setAlpha(0.4f);
+        btnStop.setAlpha(0.4f);
         tvCountdown.setVisibility(View.VISIBLE);
         setStatus("⏳ جاري التحضير...");
 
@@ -347,20 +340,19 @@ public class MainActivity extends Activity {
                 tvCountdown.setText(String.valueOf(ms / 1000));
                 if (ms < 30000 && ms > 28000) setStatus("⏳ جاري التحضير...");
                 else if (ms < 15000 && ms > 14000) setStatus("⏳ التحقق...");
-                else if (ms < 5000 && ms > 4000) setStatus("⏳ جاري الحقن...");
+                else if (ms < 5000 && ms > 4000) setStatus(isStop ? "⏳ جاري الإطفاء..." : "⏳ جاري التشغيل...");
             }
             @Override public void onFinish() {
                 tvCountdown.setText("0");
-                doInject();
+                doInject(isStop);
             }
         }.start();
     }
 
-        void doInject() {
-        final boolean isDeactivate = useOnStart;
-        String folder = isDeactivate ? "deactivate" : "activated";
+        void doInject(final boolean isStop) {
+        String folder = isStop ? "deactivate" : "activated";
 
-        setStatus("⏳ جاري الحقن...");
+        setStatus("⏳ جاري التنفيذ...");
 
         new Thread(() -> {
             try {
@@ -379,17 +371,14 @@ public class MainActivity extends Activity {
 
                 runOnUiThread(() -> {
                     if (finalDst >= finalSrc && finalSrc > 0) {
-                        Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalDst + " ملف)", Toast.LENGTH_LONG).show();
-                        setStatus(isDeactivate ? "✅ تم الإطفاء (" + finalDst + " ملف)" : "✅ تم التشغيل (" + finalDst + " ملف)");
-                        useOnStart = !useOnStart;
-                        btnStart.setText(useOnStart ? "إيقاف" : "تشغيل");
-                        saveState();
+                        Toast.makeText(this, isStop ? "✅ تم الإطفاء بنجاح (" + finalDst + " ملف)" : "✅ تم التشغيل بنجاح (" + finalDst + " ملف)", Toast.LENGTH_LONG).show();
+                        setStatus(isStop ? "✅ تم الإطفاء (" + finalDst + " ملف)" : "✅ تم التشغيل (" + finalDst + " ملف)");
                     } else if (finalDst > 0) {
-                        Toast.makeText(this, "⚠️ حقن جزئي (" + finalDst + "/" + finalSrc + ")", Toast.LENGTH_LONG).show();
-                        setStatus("⚠️ حقن جزئي (" + finalDst + "/" + finalSrc + ")");
+                        Toast.makeText(this, "⚠️ جزئي (" + finalDst + "/" + finalSrc + ")", Toast.LENGTH_LONG).show();
+                        setStatus("⚠️ جزئي (" + finalDst + "/" + finalSrc + ")");
                     } else {
-                        Toast.makeText(this, "❌ فشل الحقن", Toast.LENGTH_LONG).show();
-                        setStatus("❌ فشل الحقن");
+                        Toast.makeText(this, "❌ فشل التنفيذ", Toast.LENGTH_LONG).show();
+                        setStatus("❌ فشل التنفيذ");
                     }
                     resetBtn();
                 });
@@ -401,7 +390,9 @@ public class MainActivity extends Activity {
 
     void resetBtn() {
         btnStart.setEnabled(true);
+        btnStop.setEnabled(true);
         btnStart.setAlpha(1f);
+        btnStop.setAlpha(1f);
         running = false;
         tvCountdown.setVisibility(View.GONE);
     }
