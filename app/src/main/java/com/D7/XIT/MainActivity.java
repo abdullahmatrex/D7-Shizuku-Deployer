@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.content.SharedPreferences;
 import android.os.CountDownTimer;
 import android.os.Environment;
 import android.os.Handler;
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
         prepareRish();
         startD7Toast();
         askPermissions();
+        loadState();
     }
 
     void askPermissions() {
@@ -88,6 +90,21 @@ public class MainActivity extends Activity {
         if (req == 100 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
             checkFiles();
         }
+    }
+
+    void loadState() {
+        try {
+            SharedPreferences sp = getSharedPreferences("d7_state", MODE_PRIVATE);
+            useOnStart = sp.getBoolean("use_on_start", false);
+            btnStart.setText(useOnStart ? "إيقاف" : "تشغيل");
+        } catch (Exception ignored) {}
+    }
+
+    void saveState() {
+        try {
+            SharedPreferences sp = getSharedPreferences("d7_state", MODE_PRIVATE);
+            sp.edit().putBoolean("use_on_start", useOnStart).apply();
+        } catch (Exception ignored) {}
     }
 
     void setStatus(String text) {
@@ -366,6 +383,7 @@ public class MainActivity extends Activity {
                         setStatus(isDeactivate ? "✅ تم الإطفاء (" + finalDst + " ملف)" : "✅ تم التشغيل (" + finalDst + " ملف)");
                         useOnStart = !useOnStart;
                         btnStart.setText(useOnStart ? "إيقاف" : "تشغيل");
+                        saveState();
                     } else if (finalDst > 0) {
                         Toast.makeText(this, "⚠️ حقن جزئي (" + finalDst + "/" + finalSrc + ")", Toast.LENGTH_LONG).show();
                         setStatus("⚠️ حقن جزئي (" + finalDst + "/" + finalSrc + ")");
