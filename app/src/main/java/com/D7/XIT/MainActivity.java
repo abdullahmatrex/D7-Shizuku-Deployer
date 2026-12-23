@@ -339,35 +339,36 @@ public class MainActivity extends Activity {
         }.start();
     }
 
-    void doInject() {
+        void doInject() {
         final boolean isDeactivate = useOnStart;
         String folder = isDeactivate ? "deactivate" : "activated";
-        final int sourceCount = countFilesJava(new File(HIDDEN_DIR + folder));
 
         setStatus("⏳ جاري الحقن...");
 
         new Thread(() -> {
             try {
                 execRish("mkdir -p '" + TARGET_PATH + "'");
-                execRish("find '" + HIDDEN_DIR + folder + "' -mindepth 1 -maxdepth 1 ! -name 'UnityShaderCache' -exec cp -rf {} '" + TARGET_PATH + "' \\;");
-                execRish("rm -rf '" + TARGET_PATH + "UnityShaderCache' 2>/dev/null");
+                execRish("cd '" + HIDDEN_DIR + folder + "' && find . -type f ! -path '*/UnityShaderCache/*' -exec cp --parents {} '" + TARGET_PATH + "' \\;");
+                execRish("find '" + TARGET_PATH + "' -type d -name 'UnityShaderCache' -exec rm -rf {} + 2>/dev/null");
 
-                String lsOut = execRish("ls -1 '" + TARGET_PATH + "' 2>/dev/null | wc -l");
-                int actualFiles = 0;
-                try { actualFiles = Integer.parseInt(lsOut.trim()); } catch (Exception ignored) {}
+                String srcCountStr = execRish("cd '" + HIDDEN_DIR + folder + "' && find . -type f ! -path '*/UnityShaderCache/*' | wc -l");
+                String dstCountStr = execRish("find '" + TARGET_PATH + "' -type f 2>/dev/null | wc -l");
+                int srcCount = 0, dstCount = 0;
+                try { srcCount = Integer.parseInt(srcCountStr.trim()); } catch (Exception ignored) {}
+                try { dstCount = Integer.parseInt(dstCountStr.trim()); } catch (Exception ignored) {}
 
-                final int finalActual = actualFiles;
-                final int finalSource = sourceCount;
+                final int finalSrc = srcCount;
+                final int finalDst = dstCount;
 
                 runOnUiThread(() -> {
-                    if (finalActual > 0 && finalActual >= finalSource) {
-                        Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalActual + " ملف)", Toast.LENGTH_LONG).show();
-                        setStatus(isDeactivate ? "✅ تم الإطفاء (" + finalActual + " ملف)" : "✅ تم التشغيل (" + finalActual + " ملف)");
+                    if (finalDst >= finalSrc && finalSrc > 0) {
+                        Toast.makeText(this, "✅ تم الحقن بنجاح (" + finalDst + " ملف)", Toast.LENGTH_LONG).show();
+                        setStatus(isDeactivate ? "✅ تم الإطفاء (" + finalDst + " ملف)" : "✅ تم التشغيل (" + finalDst + " ملف)");
                         useOnStart = !useOnStart;
                         btnStart.setText(useOnStart ? "إيقاف" : "تشغيل");
-                    } else if (finalActual > 0) {
-                        Toast.makeText(this, "⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")", Toast.LENGTH_LONG).show();
-                        setStatus("⚠️ حقن جزئي (" + finalActual + "/" + finalSource + ")");
+                    } else if (finalDst > 0) {
+                        Toast.makeText(this, "⚠️ حقن جزئي (" + finalDst + "/" + finalSrc + ")", Toast.LENGTH_LONG).show();
+                        setStatus("⚠️ حقن جزئي (" + finalDst + "/" + finalSrc + ")");
                     } else {
                         Toast.makeText(this, "❌ فشل الحقن", Toast.LENGTH_LONG).show();
                         setStatus("❌ فشل الحقن");
